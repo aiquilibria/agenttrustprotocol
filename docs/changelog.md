@@ -17,8 +17,9 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 - **Signed Challenges and delegated calls** — `caller_task_id` is required and, on signed
   requests, bound by the signature.
 - **Content parts** — UCAN, MCP, A2A, HTTP, and OAuth content inside ATP's envelope.
-- **Post-quantum migration** — ML-DSA signatures, hybrid ML-KEM key exchange, and algorithm
-  identifiers, on the NIST IR 8547 timeline.
+- **Post-quantum throughout** — ML-DSA for every signature, including the Exchange
+  countersignature; TLS 1.3 with ML-KEM key exchange on every connection; algorithm identifiers
+  on every hash and signature. Classical signatures are not used.
 
 ## v0.2.1 — December 2026
 
