@@ -72,7 +72,7 @@ export default defineConfig({
 
     banner: {
       dismissable: false,
-      text: '⚠️ ATP v0.2.0 is a draft specification. It may change before final release.',
+      text: '⚠️ ATP v0.2.1 is a draft specification. It may change before final release.',
     },
   },
 })

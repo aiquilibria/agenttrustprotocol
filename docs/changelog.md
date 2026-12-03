@@ -4,6 +4,30 @@ title: Changelog
 
 # Changelog
 
+## v0.2.1 — December 2026
+
+A clarification release: it pins what v0.2.0 left to implementations, so that independent
+Exchanges and SDKs interoperate byte for byte. No message gains or loses a field.
+
+- **Canonical JSON is RFC 8785 (JCS)** — key order, string escaping, and number form are now
+  fully specified (§5.3). For ASCII content without fractional numbers the output is unchanged;
+  content with non-ASCII characters, `<`, `>`, `&`, or numbers such as `1.0` now hashes the same
+  in every language.
+- **Canonical timestamp form** — UTC, `Z`, at most microseconds, trailing zeros stripped,
+  everywhere a timestamp appears (§5.3).
+- **Commit request** — the `POST /commit` envelope (`system_id`, `task_id`, `proof`,
+  `proof_hash`) and the `proof_hash` formula are specified (§5.5).
+- **Countersignature** — the signed message, the `cataloged_at` form, and the signature and key
+  encodings are pinned, so any party can verify a stored receipt; a commit that cannot be
+  countersigned is not accepted (§11.4).
+- **Commit acceptance** — the Exchange's checks at commit are listed in one place, including one
+  immutable commit per (system, task), version 4 task identifiers, a closed set of dependency
+  members, and a bound on future-dated timestamps (§11.5).
+- **Classification** — required in every Proof, with O\*NET element identifiers for work
+  activities; the §5.1 example is corrected (§6.1).
+- **Embedded evaluations** — self-assessments on Quality and Compliance inside dependency
+  entries are not recorded, as for the Assessment API (§11.5).
+
 ## v0.2.0 — August 2026
 
 Protocol upgrades proven out by the reference implementation, now standardized. An official
