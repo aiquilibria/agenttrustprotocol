@@ -27,6 +27,8 @@ Exchanges and SDKs interoperate byte for byte. No message gains or loses a field
   activities; the §5.1 example is corrected (§6.1).
 - **Embedded evaluations** — self-assessments on Quality and Compliance inside dependency
   entries are not recorded, as for the Assessment API (§11.5).
+- **Test vectors** — canonical JSON, timestamps, `proof_hash`, and countersignature vectors in
+  `test-vectors/vectors_v0.2.1.json`, with the script that generates them.
 
 ## v0.2.0 — August 2026
 
