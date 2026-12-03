@@ -4,6 +4,23 @@ title: Changelog
 
 # Changelog
 
+## v0.3.0 — draft
+
+Delegation, identity, and post-quantum readiness. See [§17 of the v0.3 draft](/spec/v0.3#_17-changes-from-v0-2-1)
+for the full list.
+
+- **Constructs as the root of delegation** — a Construct grants the principal's capabilities
+  through signed delegation chains (UCAN 1.0) and serves them only to its delegates, recording
+  every use as a Served Task committed when it occurs.
+- **Identity Keys and DIDs** — every system holds a post-quantum signing key, published by the
+  Exchange as a did:web DID document with key history.
+- **Signed Requests** — Challenges, Construct invocations, and delegated calls are signed;
+  `caller_task_id` is required and bound by the signature.
+- **Content parts** — UCAN, ODRL 2.2, MCP, A2A, and HTTP content inside ATP's envelope; the ATP
+  ODRL profile for the principal's terms.
+- **Post-quantum migration** — ML-DSA signatures, hybrid ML-KEM key exchange, algorithm
+  identifiers everywhere, re-sealed evidence, on the NIST IR 8547 timeline.
+
 ## v0.2.1 — December 2026
 
 A clarification release: it pins what v0.2.0 left to implementations, so that independent
