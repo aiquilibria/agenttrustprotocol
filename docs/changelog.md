@@ -39,6 +39,9 @@ Exchanges and SDKs interoperate byte for byte. No message gains or loses a field
   `error.message`); `expires_at` governs retention, and a system retains Proofs at least for its
   registered `proof_ttl_seconds` (§5.1); stored Proofs are returned exactly as recorded (§12.2).
 - **One `proof_hash` formula** — earlier formulas without `dependencies_hash` are retired (§5.5).
+- **Ontology v0.2.1** — adds the `unclassified` extension: an honest absence of classification,
+  kept in a class of its own for reputation and excluded from discovery; the only identifier an
+  SDK may use as a default ([ontology v0.2.1](/ontology/v0.2.1), §6.2).
 - **Test vectors** — canonical JSON, timestamps, `proof_hash`, and countersignature vectors in
   `test-vectors/vectors_v0.2.1.json`, with the script that generates them.
 
