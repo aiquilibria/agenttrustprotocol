@@ -35,6 +35,9 @@ Exchanges and SDKs interoperate byte for byte. No message gains or loses a field
 - **Challenge errors** — `-32004` (unrecognized Exchange) and `-32005` (validation unavailable);
   expired and never-existing Proofs are distinguished after deletion; a target that cannot
   produce a Proof within its committed retention window may be assessed as compromised (§12.2).
+- **Failed Tasks and retention** — the `outcome` of a failed Task (`status`, `error.code`,
+  `error.message`); `expires_at` governs retention, and a system retains Proofs at least for its
+  registered `proof_ttl_seconds` (§5.1); stored Proofs are returned exactly as recorded (§12.2).
 - **One `proof_hash` formula** — earlier formulas without `dependencies_hash` are retired (§5.5).
 - **Test vectors** — canonical JSON, timestamps, `proof_hash`, and countersignature vectors in
   `test-vectors/vectors_v0.2.1.json`, with the script that generates them.
