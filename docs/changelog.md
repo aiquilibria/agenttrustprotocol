@@ -27,6 +27,15 @@ Exchanges and SDKs interoperate byte for byte. No message gains or loses a field
   activities; the §5.1 example is corrected (§6.1).
 - **Embedded evaluations** — self-assessments on Quality and Compliance inside dependency
   entries are not recorded, as for the Assessment API (§11.5).
+- **Recorded objects are hashed as recorded** — `invocation` and `outcome` list their required
+  members and may carry more; verifiers hash what they receive and never normalize or
+  reconstruct (§5.1). Dependency entries remain a closed set (§8.4).
+- **One proof shape** — the Challenge result is the full Proof of §5.1; the response context
+  carries the recorded `outcome`, which inline verification hashes (§7.3, §8.2, §12.2).
+- **Challenge errors** — `-32004` (unrecognized Exchange) and `-32005` (validation unavailable);
+  expired and never-existing Proofs are distinguished after deletion; a target that cannot
+  produce a Proof within its committed retention window may be assessed as compromised (§12.2).
+- **One `proof_hash` formula** — earlier formulas without `dependencies_hash` are retired (§5.5).
 - **Test vectors** — canonical JSON, timestamps, `proof_hash`, and countersignature vectors in
   `test-vectors/vectors_v0.2.1.json`, with the script that generates them.
 
