@@ -3,7 +3,8 @@
 Covers the Exchange side of v0.3: the ML-DSA-65 commit countersignature and the
 keys published at GET /exchange/keys (§11.4), the system commit signature (§11.6),
 registration keys with key_proof (§4.5), and did:web identifiers and DID documents
-(§4.6), and key changes with POST /systems/{id}/keys (§4.6). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
+(§4.6), key changes with POST /systems/{id}/keys (§4.6), and signed assessments with
+POST /assess (§9.3). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
 (FIPS 204 with rnd = 32 zero bytes) and an empty context string, so they
 reproduce byte for byte. Exchanges and systems MAY sign hedged; verifiers only
 verify.
@@ -256,12 +257,182 @@ system_commit_signature = {
     ],
 }
 
+# ── Signed assessments: POST /assess (§9.3) ────────────────────────────────────
+ASSESS_PREFIX = b"atp-assess|"
+ASSESSOR_ID = "c9d8e7"
+ASSESSOR_URI = f"{EXCHANGE}/systems/{ASSESSOR_ID}"
+ASSESSOR_DID = did_from_uri(ASSESSOR_URI)
+assessor_seeds = {"k1": bytes([0x51] * 32), "k2": bytes([0x52] * 32), "k3": bytes([0x53] * 32),
+                  "k4": bytes([0x54] * 32)}
+assessor_keys = {kid: keypair(seed) for kid, seed in assessor_seeds.items()}
+a_pk, a_sk = assessor_keys["k1"]
+
+
+def assess_message(request: dict) -> bytes:
+    return ASSESS_PREFIX + rfc8785.dumps(request)
+
+
+def assessor_signature(request: dict, sk: bytes, kid: str, did: str = ASSESSOR_DID, msg: bytes = None) -> dict:
+    return {"kid": did + "#" + kid, "alg": "ML-DSA-65",
+            "sig": b64url(sign(sk, msg if msg is not None else assess_message(request)))}
+
+
+def signed(request: dict, sig: dict) -> dict:
+    return dict(request, assessor_signature=sig)
+
+
+# The record an Integrity assessor examined: the Proof returned by the Challenge.
+evidence_record = {
+    "atp_metadata": {"spec_version": "0.3.0", "system_uri": SYSTEM_URI, "system_type": "agent", "task_id": TASK_ID},
+    "invocation": {"input": "Summarize the attached report."},
+    "outcome": {"response": "The report finds three open issues."},
+    "dependencies": [],
+    "timestamp": "2026-12-07T10:30:00.123Z",
+}
+EVIDENCE_HASH = "sha256:" + hashlib.sha256(rfc8785.dumps(evidence_record)).hexdigest()
+
+quality_request = {
+    "assessor_system_id": ASSESSOR_ID,
+    "assessed_system_id": SYSTEM_ID,
+    "assessed_task_id": TASK_ID,
+    "dimension": "quality",
+    "assessment": "passed",
+    "assessed_at": "2026-12-07T11:00:01.456Z",
+    "assessor_task_id": "7c3b2a10-5e4d-4f6a-b8c9-1d2e3f4a5b6c",
+}
+integrity_request = {
+    "assessor_system_id": ASSESSOR_ID,
+    "assessed_system_id": SYSTEM_ID,
+    "assessed_task_id": TASK_ID,
+    "dimension": "integrity",
+    "assessment": "verified",
+    "assessed_at": "2026-12-07T11:05:00Z",
+    "assessor_task_id": "2b4c6d8e-0f1a-4b3c-9d5e-7f8091a2b3c4",
+    "evidence_hash": EVIDENCE_HASH,
+}
+
+assess_cases = []
+for name, req in [("quality verdict (the example of §9.3)", quality_request),
+                  ("integrity verdict with evidence_hash", integrity_request)]:
+    canonical = rfc8785.dumps(req)
+    sig = assessor_signature(req, a_sk, "k1")
+    case = {"name": name, "request_without_signature": req, "canonical": canonical.decode("utf-8"),
+            "message": (ASSESS_PREFIX + canonical).decode("utf-8"), "assessor_signature": sig,
+            "request": signed(req, sig)}
+    if "evidence_hash" in req:
+        case["evidence_record"] = evidence_record
+    # The assessment as a later read returns it (§9.3): the request exactly as signed,
+    # the signature, and the receipt time; a reader verifies over "atp-assess|" + the
+    # canonical JSON of signed_request with a key valid at recorded_at.
+    read = {"signed_request": req, "assessor_signature": sig}
+    if "evidence_hash" in req:
+        read["evidence_hash"] = req["evidence_hash"]
+    read["recorded_at"] = "2026-12-07T11:00:02Z" if req is quality_request else "2026-12-07T11:05:00.5Z"
+    case["read"] = read
+    assess_cases.append(case)
+
+q_sig = assess_cases[0]["assessor_signature"]
+assess_negative = [
+    {"name": "missing assessor_signature", "expect": "rejected", "request": quality_request},
+    {"name": "signed by a key not registered under the kid", "expect": "invalid",
+     "request": signed(quality_request, assessor_signature(quality_request, imposter_sk, "k1"))},
+    {"name": "signed by another system's key under the assessor's kid", "expect": "invalid",
+     "request": signed(quality_request, assessor_signature(quality_request, sys_sk, "k1"))},
+    {"name": "kid of another system's DID", "expect": "rejected",
+     "request": signed(quality_request, assessor_signature(quality_request, sys_sk, "k1", did=SYSTEM_DID))},
+    {"name": "assessment changed after signing", "expect": "invalid",
+     "request": signed(dict(quality_request, assessment="failed"), q_sig)},
+    {"name": "assessed_task_id changed after signing", "expect": "invalid",
+     "request": signed(dict(quality_request, assessed_task_id="0e8b3c1d-2f4a-4b5c-9d6e-7f8091a2b3c4"), q_sig)},
+    {"name": "evidence_hash added after signing", "expect": "invalid",
+     "request": signed(dict(quality_request, evidence_hash=EVIDENCE_HASH), q_sig)},
+    {"name": "signed without the atp-assess| prefix", "expect": "invalid",
+     "request": signed(quality_request, assessor_signature(quality_request, a_sk, "k1",
+                                                           msg=rfc8785.dumps(quality_request)))},
+    {"name": "signed over non-canonical JSON", "expect": "invalid",
+     "request": signed(quality_request, assessor_signature(quality_request, a_sk, "k1",
+                                                           msg=ASSESS_PREFIX + json.dumps(quality_request).encode("utf-8")))},
+    {"name": "signed with assessor_signature left in the message", "expect": "invalid",
+     "request": signed(quality_request, assessor_signature(quality_request, a_sk, "k1",
+                                                           msg=assess_message(signed(quality_request, q_sig))))},
+]
+for name, bad in [("malformed evidence_hash: uppercase hex", "sha256:" + EVIDENCE_HASH[7:].upper()),
+                  ("malformed evidence_hash: no sha256: prefix", EVIDENCE_HASH[7:]),
+                  ("malformed evidence_hash: 63 hex digits", EVIDENCE_HASH[:-1])]:
+    req = dict(quality_request, evidence_hash=bad)
+    assess_negative.append({"name": name + " (validly signed)", "expect": "rejected",
+                            "request": signed(req, assessor_signature(req, a_sk, "k1"))})
+
+ASSESS_RECEIVED_AT = "2026-12-07T11:00:02Z"
+assessor_key_history = {"keys": [
+    dict(jwk(assessor_keys["k1"][0], "k1"), valid_from="2026-12-01T00:00:00Z"),
+    dict(jwk(assessor_keys["k2"][0], "k2"), valid_from="2026-12-01T00:00:00Z", valid_until="2026-12-05T00:00:00Z"),
+    dict(jwk(assessor_keys["k3"][0], "k3"), valid_from="2026-12-01T00:00:00Z",
+         compromised_since="2026-12-06T00:00:00Z"),
+    dict(jwk(assessor_keys["k4"][0], "k4"), valid_from="2027-01-01T00:00:00Z"),
+]}
+key_validity = []
+for kid, expect, reason in [("k1", "accepted", "valid at receipt"),
+                            ("k2", "rejected", "retired: valid_until is before receipt"),
+                            ("k3", "rejected", "compromised: compromised_since is before receipt"),
+                            ("k4", "rejected", "not yet valid: valid_from is after receipt")]:
+    key_validity.append({"kid": kid, "expect": expect, "reason": reason,
+                         "request": signed(quality_request, assessor_signature(quality_request, assessor_keys[kid][1], kid))})
+
+# Reads verified at recorded_at: a key retired or compromised since receipt still verifies
+# assessments recorded while it was valid.
+early_request = dict(quality_request, assessed_at="2026-12-04T11:59:00Z",
+                     assessed_task_id="5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b")
+read_cases = []
+for kid, recorded_at, expect, reason in [
+    ("k2", "2026-12-04T12:00:00Z", "accepted", "recorded before valid_until; the key is retired since"),
+    ("k3", "2026-12-05T12:00:00Z", "accepted", "recorded before compromised_since; the key is compromised since"),
+    ("k2", "2026-12-05T00:00:00Z", "rejected", "recorded at valid_until: the key was no longer valid"),
+    ("k3", "2026-12-06T00:00:01Z", "rejected", "recorded after compromised_since"),
+]:
+    read_cases.append({"kid": kid, "expect": expect, "reason": reason, "read": {
+        "signed_request": early_request,
+        "assessor_signature": assessor_signature(early_request, assessor_keys[kid][1], kid),
+        "recorded_at": recorded_at}})
+q_read = assess_cases[0]["read"]
+read_cases.append({"kid": "k1", "expect": "invalid", "reason": "signed_request altered in the read",
+                   "read": dict(q_read, signed_request=dict(quality_request, assessment="failed"))})
+
+assessment_signature = {
+    "description": "POST /assess carries assessor_signature {kid, alg, sig}: ML-DSA-65 over UTF-8(\"atp-assess|\") "
+                   "followed by the RFC 8785 canonical JSON of the request without assessor_signature, by a key of "
+                   "the assessor valid at receipt (§4.6); kid is the key's DID URL. evidence_hash, when present, "
+                   "is \"sha256:\" + 64 lowercase hex digits of the canonical JSON of the record examined. "
+                   "expect \"invalid\": the signature does not verify; \"rejected\": refused before or "
+                   "regardless of verification. Later assessment reads return signed_request (the request "
+                   "exactly as signed), assessor_signature, evidence_hash, and the receipt time recorded_at; a "
+                   "reader verifies over \"atp-assess|\" + canonical JSON of signed_request with a key valid "
+                   "at recorded_at. Each case's read shows that form.",
+    "assessor": {"system_id": ASSESSOR_ID, "system_uri": ASSESSOR_URI, "did": ASSESSOR_DID,
+                 "key": {"alg": "ML-DSA-65", "kid": "k1", "seed_hex": assessor_seeds["k1"].hex(), "jwk": jwk(a_pk)}},
+    "cases": assess_cases,
+    "negative": assess_negative,
+    "key_validity": {
+        "description": "The assessor's key history and the Exchange's receipt time; each request is the quality "
+                       "case signed by the named key.",
+        "received_at": ASSESS_RECEIVED_AT,
+        "seeds_hex": {kid: seed.hex() for kid, seed in assessor_seeds.items()},
+        "key_history": assessor_key_history,
+        "cases": key_validity,
+        "reads": {
+            "description": "Assessment reads checked by a reader against key_history: the signature over "
+                           "\"atp-assess|\" + canonical JSON of signed_request, with the key valid at recorded_at.",
+            "cases": read_cases,
+        },
+    },
+}
+
 vectors = {
     "spec_version": "0.3.0",
     "status": "draft",
     "description": "ATP v0.3.0 (draft) Exchange vectors: ML-DSA-65 countersignature and GET /exchange/keys "
                    "(§11.4), system commit signature (§11.6), registration key_proof (§4.5), did:web and DID "
-                   "documents, key changes and key history (§4.6). Keys and signatures are base64url without padding. Seeds are the FIPS 204 "
+                   "documents, key changes and key history (§4.6), signed assessments (§9.3). Keys and signatures are base64url without padding. Seeds are the FIPS 204 "
                    "key generation seed; signatures are deterministic ML-DSA with an empty context.",
     "system": {"exchange_base_url": EXCHANGE, "system_id": SYSTEM_ID, "system_uri": SYSTEM_URI, "did": SYSTEM_DID},
     "countersignature": countersignature,
@@ -269,6 +440,7 @@ vectors = {
     "did": {"cases": did_cases, "document": did_document},
     "key_change": key_change,
     "system_commit_signature": system_commit_signature,
+    "assessment_signature": assessment_signature,
 }
 
 out = pathlib.Path(__file__).with_name("vectors_v0.3.0_exchange.json")
