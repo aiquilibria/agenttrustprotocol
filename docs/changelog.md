@@ -20,6 +20,11 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 - **Post-quantum throughout** — ML-DSA for every signature, including the Exchange
   countersignature; TLS 1.3 with ML-KEM key exchange on every connection; algorithm identifiers
   on every hash and signature. Classical signatures are not used.
+- **The classification is signed** — a v0.3 Proof carries `classification_hash`, and `proof_hash`
+  gains it as its last term, so the system commit signature and the Exchange countersignature
+  cover the Task classification. `spec_version` selects the formula; v0.2.1 Proofs keep theirs.
+- **Canonical JSON refuses what does not reproduce** — duplicate member names, unpaired
+  surrogates, and integers beyond 2^53 − 1.
 
 ## v0.2.1 — December 2026
 

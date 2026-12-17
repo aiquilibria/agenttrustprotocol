@@ -3,8 +3,10 @@
 Covers the Exchange side of v0.3: the ML-DSA-65 commit countersignature and the
 keys published at GET /exchange/keys (§11.4), the system commit signature (§11.6),
 registration keys with key_proof (§4.5), and did:web identifiers and DID documents
-(§4.6), key changes with POST /systems/{id}/keys (§4.6), and signed assessments with
-POST /assess (§9.3). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
+(§4.6), key changes with POST /systems/{id}/keys (§4.6), signed assessments with
+POST /assess (§9.3), and the v0.3 proof_hash with classification_hash, the selection
+of the formula by spec_version, and the integrity check of a Proof against its
+sketch (§5.3, §5.5, §9.2, §11.5). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
 (FIPS 204 with rnd = 32 zero bytes) and an empty context string, so they
 reproduce byte for byte. Exchanges and systems MAY sign hedged; verifiers only
 verify.
@@ -39,9 +41,31 @@ def canonical_timestamp(s: str) -> str:
     return out + "Z"
 
 
-def proof_hash(system_uri, task_id, inv, out, deps, ts) -> str:
-    msg = "|".join([system_uri, task_id, inv, out, deps, canonical_timestamp(ts)])
+def proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification=None) -> str:
+    """The message of §5.5: v0.3 when classification (its hash) is given, else v0.2.1."""
+    terms = [system_uri, task_id, inv, out, deps, canonical_timestamp(ts)]
+    if classification is not None:
+        terms.append(classification)
+    return "|".join(terms)
+
+
+def proof_hash(system_uri, task_id, inv, out, deps, ts, classification=None) -> str:
+    msg = proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification)
     return hashlib.sha256(msg.encode("utf-8")).hexdigest()
+
+
+def canonical_hash(value) -> str:
+    """"sha256:" + hex of SHA-256 of the RFC 8785 canonical JSON of value (§5.3)."""
+    return "sha256:" + hashlib.sha256(rfc8785.dumps(value)).hexdigest()
+
+
+def formula_of(spec_version):
+    """The proof_hash formula a sketch's spec_version selects (§5.5), or None."""
+    if isinstance(spec_version, str) and spec_version.startswith("0.3."):
+        return "v0.3"
+    if isinstance(spec_version, str) and spec_version.startswith("0.2."):
+        return "v0.2.1"
+    return None
 
 
 def keypair(seed: bytes):
@@ -105,7 +129,258 @@ INV = "sha256:" + hashlib.sha256(b"invocation").hexdigest()
 OUT = "sha256:" + hashlib.sha256(b"outcome").hexdigest()
 DEPS_EMPTY = "sha256:" + hashlib.sha256(b"[]").hexdigest()
 TASK_ID = "1f0e6c58-9f3a-4d2b-8c47-5a9e2d7b6c1a"
-PROOF_HASH = proof_hash(SYSTEM_URI, TASK_ID, INV, OUT, DEPS_EMPTY, "2026-12-07T10:30:00.123Z")
+TIMESTAMP = "2026-12-07T10:30:00.123Z"
+ONTOLOGY_URI = "https://agenttrustprotocol.org/ontology/v0.2.1"
+# The classification of the §5.1 example.
+CLASSIFICATION = {
+    "description": "Free-form task description",
+    "ontology": {
+        "ontology_version": "0.2.1",
+        "ontology_uri": ONTOLOGY_URI,
+        "occupation": "29-1141.00",
+        "work_activities": ["4.A.4.a.5"],
+        "capabilities": ["document-question-answering"],
+    },
+}
+CLASSIFICATION_HASH = canonical_hash(CLASSIFICATION)
+# The proof_hash every signature below covers: a v0.3 Proof Sketch (§5.5).
+PROOF_HASH = proof_hash(SYSTEM_URI, TASK_ID, INV, OUT, DEPS_EMPTY, TIMESTAMP, CLASSIFICATION_HASH)
+
+
+# ── proof_hash and classification_hash (§5.3, §5.5, §9.2, §11.5) ────────────────
+def sketch(classification, *, spec_version="0.3.0", inv=INV, out=OUT, dependencies=(), timestamp=TIMESTAMP,
+           classification_hash=True) -> dict:
+    """A Proof Sketch (§5.2). classification_hash: True computes it, None omits it, a string sets it."""
+    meta = {"spec_version": spec_version, "spec_uri": "https://agenttrustprotocol.org/spec/" + ("v0.2" if formula_of(spec_version) == "v0.2.1" else "v0.3"),
+            "system_uri": SYSTEM_URI, "system_type": "agent", "task_id": TASK_ID,
+            "classification": classification}
+    if spec_version is None:
+        del meta["spec_version"], meta["spec_uri"]
+    crypto = {"algorithm": "SHA-256", "invocation_hash": inv, "outcome_hash": out,
+              "dependencies_hash": canonical_hash(list(dependencies))}
+    if classification_hash is True:
+        crypto["classification_hash"] = canonical_hash(classification)
+    elif classification_hash is not None:
+        crypto["classification_hash"] = classification_hash
+    return {"atp_metadata": meta, "dependencies": list(dependencies), "cryptography": crypto,
+            "timestamp": timestamp}
+
+
+def sketch_message(sk: dict, formula: str) -> str:
+    c = sk["cryptography"]
+    return proof_hash_message(
+        sk["atp_metadata"]["system_uri"], sk["atp_metadata"]["task_id"], c["invocation_hash"],
+        c["outcome_hash"], c["dependencies_hash"], sk["timestamp"],
+        c["classification_hash"] if formula == "v0.3" else None)
+
+
+def sketch_hash(sk: dict, formula: str) -> str:
+    return hashlib.sha256(sketch_message(sk, formula).encode("utf-8")).hexdigest()
+
+
+def proof_hash_case(name: str, sk: dict) -> dict:
+    formula = formula_of(sk["atp_metadata"]["spec_version"])
+    case = {"name": name, "formula": formula, "proof": sk}
+    if formula == "v0.3":
+        case["classification_canonical"] = rfc8785.dumps(sk["atp_metadata"]["classification"]).decode("utf-8")
+        case["classification_hash"] = sk["cryptography"]["classification_hash"]
+    case["message"] = sketch_message(sk, formula)
+    case["proof_hash"] = sketch_hash(sk, formula)
+    return case
+
+
+UNCLASSIFIED = {"ontology": {"ontology_version": "0.2.1", "ontology_uri": ONTOLOGY_URI,
+                             "capabilities": ["unclassified"]}}
+# Members in another order, and characters canonical JSON leaves unescaped.
+UNORDERED = {"ontology": {"capabilities": ["translation", "summarization"], "ontology_uri": ONTOLOGY_URI,
+                          "work_activities": ["4.A.4.a.5", "4.A.1.b.2.I03.D03"], "occupation": "27-3091.00"},
+             "description": "Résumé d\u2019un compte rendu — 検査結果 <1 & >0 \"cité\"\n"}
+# Null and empty members: producers omit them (§5.3); a verifier hashes them as received.
+WITH_NULLS = {"description": None, "ontology": {"ontology_version": "0.2.1", "ontology_uri": ONTOLOGY_URI,
+                                                "occupation": None, "work_activities": [],
+                                                "capabilities": ["unclassified"]}}
+DEPENDENCY = {"system_uri": f"{EXCHANGE}/systems/lab_analyzer", "task_id": "0b6d2e91-4c8f-4c1a-9e57-3f2a8d1b7c44",
+              "evaluations": [{"evaluation_type": "integrity", "evaluation_result": "verified",
+                               "evaluated_at": "2026-12-07T10:29:58.5Z"}]}
+
+BASE_SKETCH = sketch(CLASSIFICATION)
+assert sketch_hash(BASE_SKETCH, "v0.3") == PROOF_HASH
+OTHER_CLASSIFICATION = {"description": "Free-form task description",
+                        "ontology": dict(CLASSIFICATION["ontology"], occupation="15-1252.00",
+                                         capabilities=["text-generation"])}
+V021_SKETCH = sketch(CLASSIFICATION, spec_version="0.2.1", classification_hash=None)
+
+ph_cases = [
+    proof_hash_case("the Proof Sketch of the §5.1 example", BASE_SKETCH),
+    proof_hash_case("unclassified, without a description", sketch(UNCLASSIFIED)),
+    proof_hash_case("members in another order, non-ASCII and escaped characters, a dependency, "
+                    "a timestamp without fractional seconds, spec_version 0.3.1",
+                    sketch(UNORDERED, spec_version="0.3.1", dependencies=[DEPENDENCY],
+                           timestamp="2026-12-07T10:30:00Z")),
+    proof_hash_case("null and empty members are hashed as recorded", sketch(WITH_NULLS)),
+    proof_hash_case("a v0.2.1 Proof Sketch: the v0.2.1 formula, no classification_hash", V021_SKETCH),
+    proof_hash_case("a v0.2.0 Proof Sketch: the v0.2.1 formula",
+                    sketch(CLASSIFICATION, spec_version="0.2.0", classification_hash=None)),
+]
+
+selection = [{"spec_version": v, "formula": formula_of(v)}
+             for v in ["0.3.0", "0.3.1", "0.3.10", "0.2.1", "0.2.0", "0.30.0", "0.3", "0.4.0", "1.0.0",
+                       "v0.3.0", " 0.3.0", "", None, 0.3]]
+
+
+def without_spec_version(sk: dict) -> dict:
+    meta = {k: v for k, v in sk["atp_metadata"].items() if k != "spec_version"}
+    return dict(sk, atp_metadata=meta)
+
+
+def with_meta(sk: dict, **members) -> dict:
+    return dict(sk, atp_metadata=dict(sk["atp_metadata"], **members))
+
+
+def with_crypto(sk: dict, **members) -> dict:
+    return dict(sk, cryptography=dict(sk["cryptography"], **members))
+
+
+EXTRA_MEMBER = dict(CLASSIFICATION, confidence=0.9)
+EXTRA_ONTOLOGY_MEMBER = dict(CLASSIFICATION, ontology=dict(CLASSIFICATION["ontology"], industry="62"))
+relabeled = with_meta({**BASE_SKETCH, "cryptography": {k: v for k, v in BASE_SKETCH["cryptography"].items()
+                                                       if k != "classification_hash"}},
+                      spec_version="0.2.1", classification=OTHER_CLASSIFICATION)
+
+# Each negative case is a commit request's proof and proof_hash as an Exchange receives
+# them (§11.5), or as a verifier reads them back with the signatures of the first case:
+# the system commit signature and the countersignature cover signed_proof_hash.
+ph_negative = [
+    {"name": "classification changed, classification_hash kept",
+     "reason": "classification_hash_mismatch",
+     "proof": with_meta(BASE_SKETCH, classification=OTHER_CLASSIFICATION), "proof_hash": PROOF_HASH},
+    {"name": "classification and classification_hash changed, proof_hash kept",
+     "reason": "proof_hash_mismatch",
+     "proof": sketch(OTHER_CLASSIFICATION), "proof_hash": PROOF_HASH},
+    {"name": "v0.3 commit relabeled 0.2.1 with another classification, classification_hash removed",
+     "reason": "proof_hash_mismatch", "proof": relabeled, "proof_hash": PROOF_HASH},
+    {"name": "v0.3 commit relabeled 0.2.1, classification_hash kept",
+     "reason": "classification_hash_not_allowed",
+     "proof": with_meta(BASE_SKETCH, spec_version="0.2.1"), "proof_hash": PROOF_HASH},
+    {"name": "v0.2.1 sketch given a classification_hash, proof_hash by the v0.2.1 formula",
+     "reason": "classification_hash_not_allowed",
+     "proof": with_crypto(V021_SKETCH, classification_hash=CLASSIFICATION_HASH),
+     "proof_hash": sketch_hash(V021_SKETCH, "v0.2.1")},
+    {"name": "v0.2.1 commit relabeled 0.3.0 with a classification_hash, proof_hash kept",
+     "reason": "proof_hash_mismatch",
+     "proof": BASE_SKETCH, "proof_hash": sketch_hash(V021_SKETCH, "v0.2.1")},
+    {"name": "v0.3 sketch without classification_hash, proof_hash by the v0.2.1 formula",
+     "reason": "classification_hash_missing",
+     "proof": sketch(CLASSIFICATION, classification_hash=None),
+     "proof_hash": sketch_hash(BASE_SKETCH, "v0.2.1")},
+    {"name": "v0.3 sketch with the proof_hash of the v0.2.1 formula",
+     "reason": "proof_hash_mismatch",
+     "proof": BASE_SKETCH, "proof_hash": sketch_hash(BASE_SKETCH, "v0.2.1")},
+    {"name": "classification_hash in uppercase", "reason": "hash_format",
+     "proof": with_crypto(BASE_SKETCH, classification_hash="sha256:" + CLASSIFICATION_HASH[7:].upper()),
+     "proof_hash": PROOF_HASH},
+    {"name": "classification_hash without the sha256: prefix", "reason": "hash_format",
+     "proof": with_crypto(BASE_SKETCH, classification_hash=CLASSIFICATION_HASH[7:]),
+     "proof_hash": PROOF_HASH},
+]
+for extra_name, extra in [("classification with a member outside §6.1", EXTRA_MEMBER),
+                          ("ontology with a member outside §6.1", EXTRA_ONTOLOGY_MEMBER)]:
+    sk = sketch(extra)
+    ph_negative.append({"name": extra_name + ", hashes consistent", "reason": "classification_member",
+                        "proof": sk, "proof_hash": sketch_hash(sk, "v0.3")})
+for version in ["0.30.0", "0.4.0", "0.3", ""]:
+    sk = sketch(CLASSIFICATION, spec_version=version)
+    ph_negative.append({"name": f"spec_version {version!r} selects no formula", "reason": "spec_version",
+                        "proof": sk, "proof_hash": sketch_hash(sk, "v0.3")})
+ph_negative.append({"name": "spec_version absent", "reason": "spec_version",
+                    "proof": without_spec_version(BASE_SKETCH), "proof_hash": PROOF_HASH})
+for neg in ph_negative:
+    neg["expect"] = "rejected"
+
+# The integrity check of §9.2: a full Proof, as a Challenge returns it, against its sketch.
+FULL_INVOCATION = {"method": "query", "trigger": {"source": "user_api", "authenticated": True},
+                   "input": {"query": "Summarize the attached report."}}
+FULL_OUTCOME = {"result": {"response": "The report finds three open issues.", "actions": []},
+                "status": "success", "error": None}
+INTEGRITY_SKETCH = sketch(CLASSIFICATION, inv=canonical_hash(FULL_INVOCATION), out=canonical_hash(FULL_OUTCOME))
+
+
+def full_proof(sk: dict, **overrides) -> dict:
+    proof = {"atp_metadata": sk["atp_metadata"], "invocation": FULL_INVOCATION, "outcome": FULL_OUTCOME,
+             "dependencies": sk["dependencies"], "cryptography": sk["cryptography"],
+             "timestamp": sk["timestamp"],
+             "storage": {"created_at": "2026-12-07T10:30:05.9Z", "ttl_days": 90,
+                         "expires_at": "2027-03-07T10:30:05.9Z"}}
+    proof.update(overrides)
+    return proof
+
+
+OTHER_SKETCH = sketch(OTHER_CLASSIFICATION, inv=INTEGRITY_SKETCH["cryptography"]["invocation_hash"],
+                      out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
+V021_INTEGRITY_SKETCH = sketch(CLASSIFICATION, spec_version="0.2.1", classification_hash=None,
+                               inv=INTEGRITY_SKETCH["cryptography"]["invocation_hash"],
+                               out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
+integrity_cases = [
+    {"name": "the Proof as recorded", "expect": "verified",
+     "sketch": INTEGRITY_SKETCH, "proof": full_proof(INTEGRITY_SKETCH)},
+    {"name": "classification changed in the Proof, its classification_hash kept", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH,
+     "proof": full_proof(INTEGRITY_SKETCH, atp_metadata=dict(INTEGRITY_SKETCH["atp_metadata"],
+                                                             classification=OTHER_CLASSIFICATION))},
+    {"name": "classification and classification_hash changed in the Proof", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH, "proof": full_proof(OTHER_SKETCH)},
+    {"name": "the Proof carries no classification_hash", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH,
+     "proof": full_proof(INTEGRITY_SKETCH, cryptography={k: v for k, v in INTEGRITY_SKETCH["cryptography"].items()
+                                                         if k != "classification_hash"})},
+    {"name": "the sketch is served with another classification (step 9)", "expect": "compromised",
+     "sketch": with_meta(INTEGRITY_SKETCH, classification=OTHER_CLASSIFICATION),
+     "proof": full_proof(INTEGRITY_SKETCH)},
+    {"name": "the sketch is served without classification_hash", "expect": "compromised",
+     "sketch": {**INTEGRITY_SKETCH, "cryptography": {k: v for k, v in INTEGRITY_SKETCH["cryptography"].items()
+                                                     if k != "classification_hash"}},
+     "proof": full_proof(INTEGRITY_SKETCH)},
+    {"name": "a v0.2.1 Proof and sketch: steps 7–9 are skipped", "expect": "verified",
+     "sketch": V021_INTEGRITY_SKETCH, "proof": full_proof(V021_INTEGRITY_SKETCH)},
+    {"name": "a v0.2.1 Proof and sketch with different classifications: not bound in v0.2.1",
+     "expect": "verified", "sketch": V021_INTEGRITY_SKETCH,
+     "proof": full_proof(V021_INTEGRITY_SKETCH, atp_metadata=dict(V021_INTEGRITY_SKETCH["atp_metadata"],
+                                                                  classification=OTHER_CLASSIFICATION))},
+]
+
+proof_hash_vectors = {
+    "description": "proof_hash (§5.5). A v0.3 Proof Sketch (spec_version beginning \"0.3.\") carries "
+                   "cryptography.classification_hash = \"sha256:\" + hex(SHA-256(RFC 8785 canonical JSON of "
+                   "atp_metadata.classification)), and proof_hash = hex(SHA-256(UTF-8(system_uri|task_id|"
+                   "invocation_hash|outcome_hash|dependencies_hash|timestamp|classification_hash))). A v0.2.1 "
+                   "Proof Sketch (spec_version beginning \"0.2.\") carries no classification_hash and its "
+                   "message ends at timestamp. Any other spec_version selects no formula. In each case "
+                   "message is the UTF-8 text hashed and classification_canonical the text hashed into "
+                   "classification_hash.",
+    "selection": {
+        "description": "The formula a sketch's atp_metadata.spec_version selects; null: none, the commit is "
+                       "rejected and the sketch fails verification.",
+        "cases": selection,
+    },
+    "cases": ph_cases,
+    "negative": {
+        "description": "Commit requests an Exchange rejects (§11.5), each given by its proof and proof_hash; "
+                       "a verifier that reads such a sketch back with the signatures of the first case fails "
+                       "it the same way. reason: classification_hash_mismatch (the hash recomputed from "
+                       "proof.atp_metadata.classification differs), proof_hash_mismatch (proof_hash recomputed "
+                       "with the formula selected differs, so no signature over the given proof_hash covers "
+                       "this sketch), classification_hash_missing, classification_hash_not_allowed (a v0.2.1 "
+                       "sketch carries one), classification_member (a member outside §6.1), hash_format, "
+                       "spec_version (no formula selected). An implementation may report the first failing "
+                       "check; the cases are built so that the named one fails.",
+        "cases": ph_negative,
+    },
+    "integrity": {
+        "description": "The check of §9.2: the full Proof a Challenge returns against the committed Proof "
+                       "Sketch. verified: every step passes; compromised: a step fails.",
+        "cases": integrity_cases,
+    },
+}
 
 # ── Exchange countersignature key and cases (§11.4) ─────────────────────────────
 ex_seed = bytes(range(32))
@@ -235,7 +510,8 @@ system_commit_signature = {
                    "valid at receipt; the commit request carries system_signature {kid, alg, sig} (spec §11.6).",
     "proof_hash_inputs": {
         "system_uri": SYSTEM_URI, "task_id": TASK_ID, "invocation_hash": INV, "outcome_hash": OUT,
-        "dependencies_hash": DEPS_EMPTY, "timestamp": "2026-12-07T10:30:00.123Z",
+        "dependencies_hash": DEPS_EMPTY, "timestamp": TIMESTAMP,
+        "classification": CLASSIFICATION, "classification_hash": CLASSIFICATION_HASH,
     },
     "proof_hash": PROOF_HASH,
     "message": commit_msg,
@@ -290,6 +566,20 @@ evidence_record = {
     "timestamp": "2026-12-07T10:30:00.123Z",
 }
 EVIDENCE_HASH = "sha256:" + hashlib.sha256(rfc8785.dumps(evidence_record)).hexdigest()
+# evidence_hash is over the canonical JSON of the record, whatever JSON value the record is:
+# a string is hashed with its quotes and escapes, not as its bare characters.
+evidence_hash_cases = [
+    {"name": "an object: the Proof a Challenge returned", "record": evidence_record},
+    {"name": "a string: hashed as canonical JSON, with its quotes", "record": "report-2026-12-07.pdf"},
+    {"name": "a string with characters that canonical JSON escapes", "record": "line 1\nline \"2\" — fin"},
+    {"name": "an array", "record": ["a", 1, None, True]},
+    {"name": "a number", "record": 1.0},
+]
+for c in evidence_hash_cases:
+    canonical = rfc8785.dumps(c["record"])
+    c["canonical"] = canonical.decode("utf-8")
+    c["evidence_hash"] = "sha256:" + hashlib.sha256(canonical).hexdigest()
+assert evidence_hash_cases[0]["evidence_hash"] == EVIDENCE_HASH
 
 quality_request = {
     "assessor_system_id": ASSESSOR_ID,
@@ -411,6 +701,12 @@ assessment_signature = {
     "assessor": {"system_id": ASSESSOR_ID, "system_uri": ASSESSOR_URI, "did": ASSESSOR_DID,
                  "key": {"alg": "ML-DSA-65", "kid": "k1", "seed_hex": assessor_seeds["k1"].hex(), "jwk": jwk(a_pk)}},
     "cases": assess_cases,
+    "evidence_hash": {
+        "description": "evidence_hash = \"sha256:\" + hex(SHA-256(canonical)), where canonical is the RFC 8785 "
+                       "canonical JSON of the record examined (§5.3, §9.3). A record that is a JSON string is "
+                       "hashed in its canonical JSON form, quotes and escapes included.",
+        "cases": evidence_hash_cases,
+    },
     "negative": assess_negative,
     "key_validity": {
         "description": "The assessor's key history and the Exchange's receipt time; each request is the quality "
@@ -427,14 +723,56 @@ assessment_signature = {
     },
 }
 
+# ── Canonical JSON: texts that are refused (§5.3) ───────────────────────────────
+# Each text is the JSON text itself, as a string. This generator checks only the accepted
+# ones; the refused ones are what RFC 7493 (I-JSON) excludes.
+cj_accepted = [
+    {"name": "the largest integer", "text": '{"n":9007199254740991,"m":-9007199254740991}'},
+    {"name": "a number beyond 2^53 written with an exponent", "text": '{"n":1e16}'},
+    {"name": "a number beyond 2^53 written with a fraction", "text": '{"n":9007199254740992.0}'},
+    {"name": "a surrogate pair, escaped", "text": '{"s":"\\ud83d\\ude00"}'},
+    {"name": "the same member name in different objects", "text": '{"a":{"x":1},"b":{"x":2}}'},
+]
+for c in cj_accepted:
+    c["canonical"] = rfc8785.dumps(json.loads(c["text"])).decode("utf-8")
+cj_refused = [
+    {"name": "duplicate member name", "reason": "duplicate_member", "text": '{"a":1,"a":2}'},
+    {"name": "duplicate member name in a nested object", "reason": "duplicate_member",
+     "text": '{"p":[{"k":"v","k":"v"}]}'},
+    {"name": "duplicate member name, one spelled with an escape", "reason": "duplicate_member",
+     "text": '{"a":1,"\\u0061":2}'},
+    {"name": "unpaired high surrogate", "reason": "lone_surrogate", "text": '{"s":"\\ud800"}'},
+    {"name": "unpaired low surrogate", "reason": "lone_surrogate", "text": '{"s":"x\\udc00y"}'},
+    {"name": "surrogates in the wrong order", "reason": "lone_surrogate", "text": '{"s":"\\ude00\\ud83d"}'},
+    {"name": "unpaired surrogate in a member name", "reason": "lone_surrogate", "text": '{"\\ud800":1}'},
+    {"name": "integer above 2^53 - 1", "reason": "integer_range", "text": '{"n":9007199254740992}'},
+    {"name": "integer below -(2^53 - 1)", "reason": "integer_range", "text": '{"n":-9007199254740992}'},
+    {"name": "a large integer in an array", "reason": "integer_range",
+     "text": '[1,[123456789012345678901234567890]]'},
+]
+canonical_json_vectors = {
+    "description": "Canonical JSON takes I-JSON (RFC 7493) input (§5.3). accepted: text is a JSON text and "
+                   "canonical its RFC 8785 form. refused: an implementation refuses the text and hashes or "
+                   "signs nothing derived from it; reason is duplicate_member, lone_surrogate, or "
+                   "integer_range (a number written without fraction or exponent whose magnitude exceeds "
+                   "2^53 - 1).",
+    "accepted": cj_accepted,
+    "refused": cj_refused,
+}
+
 vectors = {
     "spec_version": "0.3.0",
     "status": "draft",
     "description": "ATP v0.3.0 (draft) Exchange vectors: ML-DSA-65 countersignature and GET /exchange/keys "
                    "(§11.4), system commit signature (§11.6), registration key_proof (§4.5), did:web and DID "
-                   "documents, key changes and key history (§4.6), signed assessments (§9.3). Keys and signatures are base64url without padding. Seeds are the FIPS 204 "
+                   "documents, key changes and key history (§4.6), signed assessments (§9.3), proof_hash with "
+                   "classification_hash and the integrity check (§5.5, §9.2). Every proof_hash that a "
+                   "signature here covers is that of a v0.3 Proof Sketch. Keys and signatures are "
+                   "base64url without padding. Seeds are the FIPS 204 "
                    "key generation seed; signatures are deterministic ML-DSA with an empty context.",
     "system": {"exchange_base_url": EXCHANGE, "system_id": SYSTEM_ID, "system_uri": SYSTEM_URI, "did": SYSTEM_DID},
+    "canonical_json": canonical_json_vectors,
+    "proof_hash": proof_hash_vectors,
     "countersignature": countersignature,
     "registration": registration,
     "did": {"cases": did_cases, "document": did_document},

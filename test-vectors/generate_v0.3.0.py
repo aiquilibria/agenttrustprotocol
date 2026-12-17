@@ -380,7 +380,9 @@ key_change = {
                   {"kid": "k2", "sig": b64url(AGENT_K2.sign(change_message))}],
 }
 
-PROOF_HASH = "cf18919a1475746c65bbbb921781553c29bc88261930f44b575c8f0c6472b12b"
+# The proof_hash of the v0.3 Proof Sketch of the §5.1 example, with classification_hash as its
+# last term (§5.5): the first case of proof_hash in vectors_v0.3.0_exchange.json.
+PROOF_HASH = "382703ab33b2e6857b7a5f96b25a2e0cdea074dd6116792f2ca3507e0c4a8a3f"
 commit_message = ("atp-commit|" + PROOF_HASH).encode("utf-8")
 commit_signature = {
     "description": "The committing system signs UTF-8(\"atp-commit|\" + proof_hash) with a "
