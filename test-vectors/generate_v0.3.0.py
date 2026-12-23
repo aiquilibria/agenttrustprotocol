@@ -349,10 +349,9 @@ negative.append(case("check3_expired", {"check": "time"}, CHAIN, CALL, now=EXP +
 negative.append(case("check3_issued_in_the_future", {"check": "time"}, CHAIN, CALL,
                      now=IAT - 61, describe="iat is more than 60 seconds ahead of the receiver."))
 negative.append(case("check3_lifetime_over_300_seconds", {"check": "time"}, CHAIN,
-                     call(CHAIN, exp=IAT + 600), requirement="SHOULD",
-                     describe="exp is 600 seconds after iat. §7.5 check 3: a receiver SHOULD "
-                              "refuse a request whose exp is more than 300 seconds after its iat; "
-                              "a receiver that does not follow the recommendation may accept it."))
+                     call(CHAIN, exp=IAT + 600),
+                     describe="exp is 600 seconds after iat. §7.5 check 3: a receiver MUST "
+                              "refuse a request whose exp is more than 300 seconds after its iat."))
 negative.append(case("check4_nonce_replayed", {"check": "nonce"}, CHAIN, CALL, replay=True,
                      describe="The same request presented a second time before exp."))
 negative.append(case("check5_args_do_not_match_request", {"check": "args"}, CHAIN, CALL,
@@ -448,9 +447,7 @@ doc = {
                    "(§4.3, §7.5): cmd is the server's command /crm, args are exactly "
                    "{name, arguments}, and policies select .name and .arguments.* (§7.6, "
                    "Appendix A). A Challenge's args are {task_id} (§12.2).",
-        "requirement": "A negative case tests a MUST of the specification unless it carries "
-                       "requirement \"SHOULD\": it then tests recommended behavior, which a "
-                       "conforming receiver may decline to follow.",
+        "requirement": "Every negative case tests a MUST of the specification.",
     },
     "keys": {k.name: k.describe() for k in (CONSTRUCT, AGENT, SUBAGENT, EXCHANGE_KEY)},
     "registration": registration,
