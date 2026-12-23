@@ -20,10 +20,8 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   can only narrow what it holds. Registered capabilities remain a claim about accepted work, not
   a grant.
 - **Registered keys** — every system registers a post-quantum signing key, published by the
-  Exchange as a did:web DID document with key history. An Exchange may require its credential to read the DID
-  document, the key history, a system's metadata, and its own countersignature keys; where it
-  does, a generic did:web resolver without one cannot resolve them. Verification between
-  systems at different Exchanges belongs to interoperation, on the roadmap.
+  Exchange as a did:web DID document with key history. How an Exchange controls access to these
+  reads is its own matter.
 - **Signed Challenges and delegated calls** — both are signed UCAN invocations; the Challenger is
   identified by its signature, not by a claimed identity. `caller_task_id` is required and, on
   signed requests, bound by the signature. An Exchange may offer protection against Challenges
