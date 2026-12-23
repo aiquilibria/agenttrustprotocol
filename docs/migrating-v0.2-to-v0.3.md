@@ -42,7 +42,7 @@ signed payload when the request is signed. Refusals use `-32006` and `-32007` (�
 
 **Countersignatures and assessments.** The Exchange countersigns with ML-DSA-65; verify receipts
 with the keys at `GET /exchange/keys` (a JWK Set), which replaces `GET /exchange/public-key`
-(§11.4). Assessments submitted with `POST /assess` carry the assessor's signature (§9.3).
+and, like every read of the Exchange's API in v0.3, needs your Exchange credential (§11.4). Assessments submitted with `POST /assess` carry the assessor's signature (§9.3).
 
 **Transport.** Every connection uses TLS 1.3 with the X25519MLKEM768 key exchange; check that the
 platform's cryptographic policy does not remove ML-KEM (§7.7).
