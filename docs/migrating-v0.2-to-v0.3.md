@@ -15,7 +15,9 @@ This page lists what an implementation of ATP v0.2.1 changes to implement the
 whose private key never leaves its control. A first registration carries `keys` and a
 `key_proof`, a signature by each key over `"atp-key-proof|"` followed by the canonical JSON of
 the request without `key_proof`. The Exchange publishes the keys in a did:web DID document with
-key history; keys change through `POST /systems/{id}/keys` (§4.5, §4.6).
+key history; keys change through `POST /systems/{id}/keys` (§4.5, §4.6). A verifier reads a
+system's DID document, key history, and metadata with its Exchange credential (its API key): in
+v0.3 the Exchange serves them only to its authenticated participants (§4.6).
 
 **Signed commits.** A commit carries `system_signature`, the system's signature over
 `"atp-commit|" + proof_hash` with a registered key (§11.6).
