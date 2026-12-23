@@ -7,24 +7,58 @@ title: Changelog
 ## v0.3.0 — draft
 
 Delegation and post-quantum readiness, within ATP's existing roles and records. See
-[§17 of the v0.3 draft](/spec/v0.3#_17-changes-from-v0-2-1) for the full list.
+[§17 of the v0.3 draft](/spec/v0.3#_17-changes-from-v0-2-1) for the full list, and
+[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3) for what an implementer changes.
 
-- **Constructs serve what they delegate** — a Construct grants its operator's capabilities
-  through signed delegation chains (UCAN 1.0) and serves them only to its delegates, recording
-  every use as a Task committed when it occurs.
+- **Constructs serve what they delegate** — a Construct acts for its principal: it signs UCAN 1.0
+  delegations, one per attached server or one for all, serves those servers only to the holders
+  of the resulting chains within the Task that issued them, and records every use as a Task
+  committed when it occurs. It serves every attached server through one MCP interface, one
+  endpoint per server, listing its tools under their exact names.
+- **Capability within a Task** — the capability a Task's principal delegated is fixed, and no
+  party in the Task widens it; an agent that delegates a subtask is that subtask's principal and
+  can only narrow what it holds. Registered capabilities remain a claim about accepted work, not
+  a grant.
 - **Registered keys** — every system registers a post-quantum signing key, published by the
   Exchange as a did:web DID document with key history.
-- **Signed Challenges and delegated calls** — `caller_task_id` is required and, on signed
-  requests, bound by the signature.
-- **Content parts** — UCAN, MCP, A2A, HTTP, and OAuth content inside ATP's envelope.
-- **Post-quantum throughout** — ML-DSA for every signature, including the Exchange
-  countersignature; TLS 1.3 with ML-KEM key exchange on every connection; algorithm identifiers
-  on every hash and signature. Classical signatures are not used.
+- **Signed Challenges and delegated calls** — both are signed UCAN invocations; the Challenger is
+  identified by its signature, not by a claimed identity. `caller_task_id` is required and, on
+  signed requests, bound by the signature. An Exchange may offer protection against Challenges
+  made in bad faith.
+- **MCP binding and listings** — for an MCP call the signed `args` are `{name, arguments}`, so
+  the tool name is signed, and delegations narrow by policy on `.name` and `.arguments`; a tool
+  listing shows the tools the presented chains permit.
+- **Token access and the lenient address** — the principal may give an agent that is not
+  ATP-compliant a bearer token bound to the Task, whose uses are recorded like signed ones; a
+  Construct may serve token callers on a separate address that also accepts classical key
+  exchange, over TLS 1.3 without early data.
+- **Content parts** — UCAN, MCP, A2A, HTTP, and OAuth content inside ATP's envelope; the parts a
+  Construct records for each kind of Task are specified.
+- **Streamed responses** — a Construct records every message of a stream before forwarding it,
+  chains forwarded messages with a running hash, and sends the final message only after the
+  commit; synchronous responses remain the default.
+- **A Task kept open, and continuation** — a Construct may keep its Task open across several
+  invocations of its agent, recording the agent's Tasks by id and hash, and may continue an
+  earlier Task in a new one.
 - **The classification is signed** — a v0.3 Proof carries `classification_hash`, and `proof_hash`
   gains it as its last term, so the system commit signature and the Exchange countersignature
   cover the Task classification. `spec_version` selects the formula; v0.2.1 Proofs keep theirs.
+- **Signed assessments** — `POST /assess` carries the assessor's signature, and reads return the
+  signed request, so a verdict is attributable without relying on the Exchange.
 - **Canonical JSON refuses what does not reproduce** — duplicate member names, unpaired
   surrogates, and integers beyond 2^53 − 1.
+- **Post-quantum throughout** — ML-DSA for every signature, including the Exchange
+  countersignature; TLS 1.3 with ML-KEM key exchange on every connection; algorithm identifiers
+  on every hash and signature; SHA-256 for content hashes. Classical signatures are not used.
+- **Ontology v0.2.2** — adds `tool-use`, the class of the uses a Construct records unless a more
+  specific identifier applies ([ontology v0.2.2](/ontology/v0.2.2), §6.2).
+- **Cedar policy profile (optional)** — a delegation may reference a Cedar policy set that the
+  Construct evaluates at each use alongside the UCAN policy, recorded and recomputable on
+  Challenge (§15.4).
+- **Test vectors** — keys, registration, key changes, commit and countersignatures, DID documents,
+  signed assessments, `proof_hash` with `classification_hash`, and the UCAN delegation chain of
+  Appendix A with negative cases, in `test-vectors/vectors_v0.3.0.json` and
+  `test-vectors/vectors_v0.3.0_exchange.json`, with the scripts that generate them.
 
 ## v0.2.1 — December 2026
 
