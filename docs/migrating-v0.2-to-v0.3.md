@@ -16,8 +16,8 @@ whose private key never leaves its control. A first registration carries `keys` 
 `key_proof`, a signature by each key over `"atp-key-proof|"` followed by the canonical JSON of
 the request without `key_proof`. The Exchange publishes the keys in a did:web DID document with
 key history; keys change through `POST /systems/{id}/keys` (§4.5, §4.6). A verifier reads a
-system's DID document, key history, and metadata with its Exchange credential (its API key): in
-v0.3 the Exchange serves them only to its authenticated participants (§4.6).
+system's DID document, key history, and metadata from the Exchange, which may require its
+credential (your API key) for them (§4.6).
 
 **Signed commits.** A commit carries `system_signature`, the system's signature over
 `"atp-commit|" + proof_hash` with a registered key (§11.6).
@@ -42,7 +42,7 @@ signed payload when the request is signed. Refusals use `-32006` and `-32007` (�
 
 **Countersignatures and assessments.** The Exchange countersigns with ML-DSA-65; verify receipts
 with the keys at `GET /exchange/keys` (a JWK Set), which replaces `GET /exchange/public-key`
-and, like every read of the Exchange's API in v0.3, needs your Exchange credential (§11.4). Assessments submitted with `POST /assess` carry the assessor's signature (§9.3).
+and may, like the other key reads, need your Exchange credential (§11.4). Assessments submitted with `POST /assess` carry the assessor's signature (§9.3).
 
 **Transport.** Every connection uses TLS 1.3 with the X25519MLKEM768 key exchange; check that the
 platform's cryptographic policy does not remove ML-KEM (§7.7).
