@@ -44,5 +44,7 @@ layer that all of them currently lack.
 
 ATP v0.2.1 is a **draft specification**. It is published for community review and
 is subject to change. An official [Python SDK](https://github.com/aiquilibria/atp-python)
-implements the current version. Feedback is welcomed via
+implements the current version. The [v0.3 draft](/spec/v0.3), which adds delegation through
+Constructs and post-quantum cryptography, is published for review alongside it; see
+[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Feedback is welcomed via
 [GitHub Issues](https://github.com/aiquilibria/agenttrustprotocol/issues).
