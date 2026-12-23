@@ -50,8 +50,8 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 - **Post-quantum throughout** — ML-DSA for every signature, including the Exchange
   countersignature; TLS 1.3 with ML-KEM key exchange on every connection; algorithm identifiers
   on every hash and signature; SHA-256 for content hashes. Classical signatures are not used.
-- **Ontology v0.2.2** — adds `tool-use`, the class of the uses a Construct records unless a more
-  specific identifier applies ([ontology v0.2.2](/ontology/v0.2.2), §6.2).
+- **Ontology v0.3.0** — adds `tool-use`, the class of the uses a Construct records unless a more
+  specific identifier applies ([ontology v0.3.0](/ontology/v0.3.0), §6.2).
 - **Cedar policy profile (optional)** — a delegation may reference a Cedar policy set that the
   Construct evaluates at each use alongside the UCAN policy, recorded and recomputable on
   Challenge (§15.4).

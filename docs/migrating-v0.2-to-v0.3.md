@@ -65,7 +65,7 @@ attached server through its MCP endpoint only to holders of valid chains or toke
 open Task; records and commits every use before it returns the response; keeps the chain of uses;
 records streams completely; and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). It
 classifies the uses it records with `tool-use` unless a more specific identifier applies (§6.2,
-ontology v0.2.2).
+ontology v0.3.0).
 
 ## What stays valid
 
@@ -76,4 +76,4 @@ ontology v0.2.2).
 - **What does not carry over.** The Ed25519 countersignatures of v0.2 do not carry over to v0.3
   (§13.3), and the classification of a v0.2.1 Proof is covered by no hash or signature: a reader
   does not treat it as attested by the committing system (§5.5).
-- **Ontology.** Ontology URIs v0.2.0 and v0.2.1 remain accepted, alongside v0.2.2 (§6.2).
+- **Ontology.** Ontology URIs v0.2.0 and v0.2.1 remain accepted, alongside v0.3.0 (§6.2).

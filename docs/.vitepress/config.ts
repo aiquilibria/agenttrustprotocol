@@ -7,7 +7,7 @@ const specVersions = {
     { text: 'v0.2 (current)', link: '/spec/v0.2' },
     { text: 'v0.1 (superseded)', link: '/spec/v0.1' },
     { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
-    { text: 'Ontology v0.2.2', link: '/ontology/v0.2.2' },
+    { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
     { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
     { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
   ],
