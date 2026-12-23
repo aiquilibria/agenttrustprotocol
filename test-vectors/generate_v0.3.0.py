@@ -45,8 +45,16 @@ IAT, EXP = 1796385000, 1796385300
 NOW = IAT + 5
 IAT_RFC3339 = datetime.fromtimestamp(IAT, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 COMPROMISED = datetime.fromtimestamp(IAT - 600, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-CMD = "/crm/contacts/read"
-ARGS = {"query": "account:4411", "limit": 20, "region": "EU", "fields": ["name", "email"]}
+# The MCP binding of §7.5: cmd is the server's command; args are {name, arguments}.
+CMD = "/crm"
+TOOL = "contacts.search"
+ARGUMENTS = {"query": "account:4411", "limit": 20, "region": "EU", "fields": ["name", "email"]}
+ARGS = {"name": TOOL, "arguments": ARGUMENTS}
+
+
+def with_arguments(**changes) -> dict:
+    """ARGS with members of its arguments changed."""
+    return {"name": TOOL, "arguments": {**ARGUMENTS, **changes}}
 
 VARSIG_ML_DSA_65 = bytes([0x34, 0x01]) + varint.encode(0x1211) + bytes([0x71])
 VARSIG_ML_DSA_87 = bytes([0x34, 0x01]) + varint.encode(0x1212) + bytes([0x71])
@@ -160,8 +168,13 @@ def invocation(key: Key, *, iss, sub, cmd, args, prf, iat, exp, meta, label, aud
     return envelope(key, "ucan/inv@1.0.0", payload)
 
 
-ROOT_POL = [["==", ".region", "EU"], ["<=", ".limit", 100], ["all", ".fields", ["!=", ".", "ssn"]]]
-ONWARD_POL = [["<=", ".limit", 20], ["like", ".query", "account:*"]]
+# Appendix A: the Construct limits the agent to the contact tools and EU records; the agent
+# narrows its onward delegation to one tool.
+ROOT_POL = [["like", ".name", "contacts.*"],
+            ["==", ".arguments.region", "EU"], ["<=", ".arguments.limit", 100],
+            ["all", ".arguments.fields", ["!=", ".", "ssn"]]]
+ONWARD_POL = [["==", ".name", TOOL], ["<=", ".arguments.limit", 20],
+              ["like", ".arguments.query", "account:*"]]
 ROOT_META = {"atp": {"root_task_id": R, "issuer_task_id": R, "max_depth": 2}}
 ONWARD_META = {"atp": {"root_task_id": R, "issuer_task_id": A_TASK}}
 CALL_META = {"atp": {"caller_task_id": S_TASK, "root_task_id": R}}
@@ -219,10 +232,11 @@ REGISTRY = {
 
 
 def case(name, expect, tokens_chain, inv, *, args=ARGS, now=NOW, registry_patch=None,
-         receiver=CONSTRUCT.did, replay=False, describe=""):
+         receiver=CONSTRUCT.did, replay=False, describe="", requirement=None):
     return {
         "name": name,
         "description": describe,
+        **({"requirement": requirement} if requirement else {}),
         "expect": expect,
         "receiver": receiver,
         "now": now,
@@ -266,11 +280,13 @@ negative.append(case("step3_last_audience_is_not_the_caller", {"step": 3}, [ROOT
 
 # Step 4: commands narrow.
 negative.append(case("step4_command_outside_the_chain", {"step": 4}, CHAIN,
-                     call(CHAIN, cmd="/crm/contacts/write"),
-                     describe="The request's cmd is not within the delegated /crm/contacts/read."))
-o4 = onward(cmd="/crm")
+                     call(CHAIN, cmd="/erp"),
+                     describe="The request's cmd /erp names another server than the delegated "
+                              "/crm."))
+o4 = onward(cmd="/")
 negative.append(case("step4_onward_delegation_widens", {"step": 4}, [ROOT, o4], call([ROOT, o4]),
-                     describe="The onward delegation's cmd /crm is wider than its parent's."))
+                     describe="The onward delegation's cmd / (every attached server) is wider "
+                              "than its parent's /crm."))
 
 # Step 5: time.
 r5 = root(exp=IAT - 1)
@@ -287,14 +303,21 @@ negative.append(case("step5_root_not_yet_valid", {"step": 5}, [r5c, onward()],
                      describe="The root delegation's nbf is after the request's iat."))
 
 # Step 6: policy.
-args6 = {**ARGS, "limit": 50}
+args6 = with_arguments(limit=50)
 negative.append(case("step6_args_outside_onward_policy", {"step": 6}, CHAIN,
                      call(CHAIN, args=args6), args=args6,
-                     describe="limit 50 satisfies the Construct's <= 100 but not the agent's <= 20."))
-args6b = {**ARGS, "fields": ["name", "ssn"]}
+                     describe=".arguments.limit 50 satisfies the Construct's <= 100 but not the "
+                              "agent's <= 20."))
+args6b = with_arguments(fields=["name", "ssn"])
 negative.append(case("step6_args_outside_root_policy", {"step": 6}, CHAIN,
                      call(CHAIN, args=args6b), args=args6b,
-                     describe="fields contains ssn, which the Construct's policy forbids."))
+                     describe=".arguments.fields contains ssn, which the Construct's policy "
+                              "forbids."))
+args6c = {"name": "contacts.list", "arguments": ARGUMENTS}
+negative.append(case("step6_tool_outside_onward_policy", {"step": 6}, CHAIN,
+                     call(CHAIN, args=args6c), args=args6c,
+                     describe=".name contacts.list matches the Construct's contacts.* but not the "
+                              "agent's == contacts.search."))
 
 # Step 7: one root Task.
 negative.append(case("step7_request_names_another_root_task", {"step": 7}, CHAIN,
@@ -326,12 +349,14 @@ negative.append(case("check3_expired", {"check": "time"}, CHAIN, CALL, now=EXP +
 negative.append(case("check3_issued_in_the_future", {"check": "time"}, CHAIN, CALL,
                      now=IAT - 61, describe="iat is more than 60 seconds ahead of the receiver."))
 negative.append(case("check3_lifetime_over_300_seconds", {"check": "time"}, CHAIN,
-                     call(CHAIN, exp=IAT + 600),
-                     describe="exp is 600 seconds after iat; §7.5 says no more than 300."))
+                     call(CHAIN, exp=IAT + 600), requirement="SHOULD",
+                     describe="exp is 600 seconds after iat. §7.5 check 3: a receiver SHOULD "
+                              "refuse a request whose exp is more than 300 seconds after its iat; "
+                              "a receiver that does not follow the recommendation may accept it."))
 negative.append(case("check4_nonce_replayed", {"check": "nonce"}, CHAIN, CALL, replay=True,
                      describe="The same request presented a second time before exp."))
 negative.append(case("check5_args_do_not_match_request", {"check": "args"}, CHAIN, CALL,
-                     args={**ARGS, "limit": 19},
+                     args=with_arguments(limit=19),
                      describe="The request as received differs from the signed args."))
 negative.append(case("caller_task_id_missing", {"check": "caller_task_id"}, CHAIN,
                      call(CHAIN, meta={"atp": {"root_task_id": R}}),
@@ -419,6 +444,13 @@ doc = {
         "cid": "CIDv1, dag-cbor (0x71), sha2-256, base58btc (z…), of the whole envelope.",
         "key_validity_for_delegations": "UCAN delegations carry no iat; their keys are checked "
                                         "at the request's iat.",
+        "binding": "The delegated call is an MCP tools/call on the Construct's endpoint /mcp/crm "
+                   "(§4.3, §7.5): cmd is the server's command /crm, args are exactly "
+                   "{name, arguments}, and policies select .name and .arguments.* (§7.6, "
+                   "Appendix A). A Challenge's args are {task_id} (§12.2).",
+        "requirement": "A negative case tests a MUST of the specification unless it carries "
+                       "requirement \"SHOULD\": it then tests recommended behavior, which a "
+                       "conforming receiver may decline to follow.",
     },
     "keys": {k.name: k.describe() for k in (CONSTRUCT, AGENT, SUBAGENT, EXCHANGE_KEY)},
     "registration": registration,
