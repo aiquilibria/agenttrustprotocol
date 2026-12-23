@@ -40,6 +40,12 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 - **A Task kept open, and continuation** — a Construct may keep its Task open across several
   invocations of its agent, recording the agent's Tasks by id and hash, and may continue an
   earlier Task in a new one.
+- **Commit before answer, and every Task `R` committed** — an agent commits its Task before it
+  answers (before the final message of a stream) or fails the request; a result released under
+  hold and release says it is uncommitted. A Construct waits at most 300 seconds for the commit of
+  an agent's answered Task; then it records the answer as received, as for an agent with token
+  access, lists the Task with Integrity `compromised`, submits an assessment, and commits its own
+  Task all the same.
 - **The classification is signed** — a v0.3 Proof carries `classification_hash`, and `proof_hash`
   gains it as its last term, so the system commit signature and the Exchange countersignature
   cover the Task classification. `spec_version` selects the formula; v0.2.1 Proofs keep theirs.
