@@ -56,17 +56,17 @@ with the added param `did`; responses carry their context under `_meta["atp/resp
 **UCAN delegations.** A system that receives UCAN delegations verifies each chain on receipt
 (§9.4). It calls a Construct's servers with signed requests: for MCP, `cmd` is the server's
 command and `args` is `{"name": …, "arguments": …}` (§7.5). It may delegate onward only what it
-holds, narrowed or equal, never wider (§7.6), and lists the use Tasks its calls caused among its
-Proof's dependencies (§8.5); a Construct checks that it does (§9.5).
+holds, narrowed or equal, never wider (§7.6), and lists the Tasks the Construct recorded for its calls
+among its Proof's dependencies (§8.5); a Construct checks that it does (§9.5).
 
 ## What a Construct changes
 
 **Constructs.** A Construct acts for its principal. One that signs UCAN delegations or issues
 tokens generates, commits, and stores Proofs and answers Challenges as a Toolbox does; serves each
 attached server through its MCP endpoint only to holders of valid chains or tokens, within the
-open Task; records and commits every use before it returns the response; keeps the chain of uses;
+open Task; records and commits every use before it returns the response; keeps the chain of the Tasks it records for calls;
 records streams completely; and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). It
-classifies the uses it records with `tool-use` unless a more specific identifier applies (§6.2,
+classifies the Tasks it records for calls with `tool-use` unless a more specific identifier applies (§6.2,
 ontology v0.3.0).
 
 ## What stays valid
