@@ -12,8 +12,8 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 
 - **Constructs serve what they delegate** — a Construct acts for its principal: it signs UCAN 1.0
   delegations, one per attached server or one for all, serves those servers only to the holders
-  of the resulting chains within the Task that issued them, and records every use as a Task
-  committed when it occurs. It serves every attached server through one MCP interface, one
+  of the resulting chains within the Task that issued them, and records every call as a Task
+  committed before its response. It serves every attached server through one MCP interface, one
   endpoint per server, listing its tools under their exact names.
 - **Capability within a Task** — the capability a Task's principal delegated is fixed, and no
   party in the Task widens it; an agent that delegates a subtask is that subtask's principal and
@@ -30,7 +30,8 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   the tool name is signed, and delegations narrow by policy on `.name` and `.arguments`; a tool
   listing shows the tools the presented chains permit.
 - **Token access and the lenient address** — the principal may give an agent that is not
-  ATP-compliant a bearer token bound to the Task, whose uses are recorded like signed ones; a
+  ATP-compliant a bearer token bound to the Task, whose calls are recorded like signed ones, with
+  the Construct's Task standing for the agent; a
   Construct may serve token callers on a separate address that also accepts classical key
   exchange, over TLS 1.3 without early data.
 - **Content parts** — UCAN, MCP, A2A, HTTP, and OAuth content inside ATP's envelope; the parts a
@@ -38,18 +39,29 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
 - **Streamed responses** — a Construct records every message of a stream before forwarding it,
   chains forwarded messages with a running hash, and sends the final message only after the
   commit; synchronous responses remain the default.
-- **A Task kept open, and continuation** — a Construct may keep its Task open across several
-  invocations of its agent, recording the agent's Tasks by id and hash, and may continue an
-  earlier Task in a new one.
-- **Commit before answer, and every Task `R` committed** — an agent commits its Task before it
-  answers (before the final message of a stream) or fails the request; a result released under
-  hold and release says it is uncommitted. A Construct waits at most 300 seconds for the commit of
-  an agent's answered Task; then it records the answer as received, as for an agent with token
-  access, lists the Task with Integrity `compromised`, submits an assessment, and commits its own
-  Task all the same.
-- **The classification is signed** — a v0.3 Proof carries `classification_hash`, and `proof_hash`
-  gains it as its last term, so the system commit signature and the Exchange countersignature
-  cover the Task classification. `spec_version` selects the formula; v0.2.1 Proofs keep theirs.
+- **One Task per request, and dependencies that mean what a Task relied on** — a Construct opens
+  one Task for each request of its principal and commits it once the agent's answer is verified;
+  nothing stays open between requests. Each call it serves is a Task of its own, whose context
+  names the caller's Task and which the caller's Task lists among its dependencies. A request
+  that continues an earlier one gives a Task that lists the earlier Task as a dependency. A
+  dependency names a committed Task, with one exception: an answer whose commit cannot be read.
+- **Commit before answer, and every caller's Task committed** — a system commits its Task before
+  it answers (before the final message of a stream) or fails the request; a result released under
+  hold and release says it is uncommitted. Any caller waits at most 300 seconds for the commit of
+  an answered Task; then it records the answer as received, lists the Task with Integrity
+  `compromised`, submits an assessment, and commits its own Task all the same.
+- **The classification and the context are signed** — a v0.3 Proof carries `classification_hash`
+  and `context_hash`, the hash of `atp_metadata.context`, whose one member `invoked_by` names the
+  Task within which the request it executes was made (empty when nothing invoked it); `proof_hash`
+  ends with both, so the system commit signature and the Exchange countersignature cover them.
+  `spec_version` selects the formula; v0.2.1 Proofs keep theirs. Records made under earlier
+  drafts of v0.3 do not verify.
+- **The omission check, for every server** — any system that served a request within a caller's
+  Task may check that the caller's commitment lists its Task, and a Construct must for the calls
+  it serves; a finding is backed by the signed request.
+- **Commitments readable by their parties** — a commitment is readable by the system that
+  committed it, the systems it names in its dependencies or context, and the systems whose
+  commitments name it; how an Exchange controls wider access is its own matter.
 - **Signed assessments** — `POST /assess` carries the assessor's signature, and reads return the
   signed request, so a verdict is attributable without relying on the Exchange.
 - **Canonical JSON refuses what does not reproduce** — duplicate member names, unpaired
@@ -63,7 +75,7 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   Construct evaluates at each use alongside the UCAN policy, recorded and recomputable on
   Challenge (§15.4).
 - **Test vectors** — keys, registration, key changes, commit and countersignatures, DID documents,
-  signed assessments, `proof_hash` with `classification_hash`, and the UCAN delegation chain of
+  signed assessments, `proof_hash` with `classification_hash` and `context_hash`, and the UCAN delegation chain of
   Appendix A with negative cases, in `test-vectors/vectors_v0.3.0.json` and
   `test-vectors/vectors_v0.3.0_exchange.json`, with the scripts that generate them.
 

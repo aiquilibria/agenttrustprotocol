@@ -23,14 +23,34 @@ credential (your API key) for them (§4.6).
 `"atp-commit|" + proof_hash` with a registered key (§11.6).
 
 **The new `proof_hash`.** A v0.3 Proof records `spec_version` `0.3.0`, carries
-`classification_hash` (the hash of `atp_metadata.classification`) in `cryptography`, and its
-`proof_hash` ends with `classification_hash`. `spec_version` alone selects the formula: one that
-begins with `0.3.` selects the formula with `classification_hash`, one that begins with `0.2.`
-the v0.2.1 formula, and a verifier never tries the other. The classification's members form a
-closed set (§5.1, §5.5, §6.1, §9.2).
+`classification_hash` (the hash of `atp_metadata.classification`) and `context_hash` (the hash of
+`atp_metadata.context`) in `cryptography`, and its `proof_hash` ends with `classification_hash`
+and then `context_hash`. `spec_version` alone selects the formula: one that begins with `0.3.`
+selects the formula with both, one that begins with `0.2.` the v0.2.1 formula, and a verifier
+never tries the other. The members of the classification and of the context form closed sets
+(§5.1, §5.5, §6.1, §9.2).
+
+**Context.** Every v0.3 Proof carries `atp_metadata.context`. When the Task executes a request
+made within another Task, its one member `invoked_by` names that Task: the request's
+`caller_task_id` and the caller's System URI (from the signed invocation's `iss`, or the
+request's `requester_system_uri` when it is unsigned); otherwise the context is `{}`. The
+invocation records what identified the caller, and a Challenger checks the context against it.
+A context may name a Task not yet committed (§5.1, §9.2).
+
+**Earlier drafts of v0.3.** Records made under earlier drafts of v0.3, whose `proof_hash` ends at
+`classification_hash`, do not verify under this draft (§5.5, §17).
 
 **Canonical JSON.** Refuse, and hash or sign nothing derived from, JSON texts with duplicate
 member names, unpaired surrogates, or integers beyond 2^53 − 1 (§5.3).
+
+**Answers whose commit cannot be read.** A caller that has received a complete answer and cannot
+read the commit of the Task it names waits at most 300 seconds, then records the answer as
+received, lists the Task with Integrity `compromised`, submits an assessment, and commits its own
+Task (§8.2). Dependencies otherwise name only committed Tasks (§8.4).
+
+**Reading commitments.** A commitment is readable by the parties to it: the system that committed
+it, the systems it names in its dependencies or context, and the systems whose commitments name
+it. How an Exchange controls wider access is its own matter (§5.2, §12.1).
 
 **Signed requests and Challenges.** A Challenge is a signed UCAN 1.0 invocation in
 `params.atp_invocation`, with `cmd` `/atp/challenge`, `sub` the target, no delegations, and
@@ -57,15 +77,20 @@ with the added param `did`; responses carry their context under `_meta["atp/resp
 (§9.4). It calls a Construct's servers with signed requests: for MCP, `cmd` is the server's
 command and `args` is `{"name": …, "arguments": …}` (§7.5). It may delegate onward only what it
 holds, narrowed or equal, never wider (§7.6), and lists the Tasks the Construct recorded for its calls
-among its Proof's dependencies (§8.5); a Construct checks that it does (§9.5).
+among its Proof's dependencies (§8.5); a Construct checks that it does, and any system that served
+a request within its Task may (§9.5).
 
 ## What a Construct changes
 
 **Constructs.** A Construct acts for its principal. One that signs UCAN delegations or issues
-tokens generates, commits, and stores Proofs and answers Challenges as a Toolbox does; serves each
-attached server through its MCP endpoint only to holders of valid chains or tokens, within the
-open Task; records and commits every use before it returns the response; keeps the chain of the Tasks it records for calls;
-records streams completely; and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). It
+tokens generates, commits, and stores Proofs and answers Challenges as a Toolbox does; opens one
+Task for each request of its principal and commits it, listing the agent's Task, once the agent's
+answer is verified; serves each attached server through its MCP endpoint only to holders of valid
+chains or tokens, while that Task is open; records each call as a Task whose context names the
+caller's Task, with no dependency on its own Task or on earlier calls, and commits it before it
+returns the response; for an agent with token access, lets its own Task stand for the agent,
+naming it in the context of each call's Task and listing those Tasks; records streams completely;
+and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). It
 classifies the Tasks it records for calls with `tool-use` unless a more specific identifier applies (§6.2,
 ontology v0.3.0).
 
