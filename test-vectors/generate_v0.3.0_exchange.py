@@ -4,9 +4,9 @@ Covers the Exchange side of v0.3: the ML-DSA-65 commit countersignature and the
 keys published at GET /exchange/keys (§11.4), the system commit signature (§11.6),
 registration keys with key_proof (§4.5), and did:web identifiers and DID documents
 (§4.6), key changes with POST /systems/{id}/keys (§4.6), signed assessments with
-POST /assess (§9.3), and the v0.3 proof_hash with classification_hash, the selection
-of the formula by spec_version, and the integrity check of a Proof against its
-sketch (§5.3, §5.5, §9.2, §11.5). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
+POST /assess (§9.3), and the v0.3 proof_hash with classification_hash and
+context_hash, the selection of the formula by spec_version, and the integrity check of
+a Proof against its sketch, the context included (§5.1, §5.3, §5.5, §9.2, §11.5). Keys come from fixed FIPS 204 seeds; signatures use deterministic ML-DSA
 (FIPS 204 with rnd = 32 zero bytes) and an empty context string, so they
 reproduce byte for byte. Exchanges and systems MAY sign hedged; verifiers only
 verify.
@@ -41,16 +41,23 @@ def canonical_timestamp(s: str) -> str:
     return out + "Z"
 
 
-def proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification=None) -> str:
-    """The message of §5.5: v0.3 when classification (its hash) is given, else v0.2.1."""
+def proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification=None, context=None) -> str:
+    """The message of §5.5: v0.3 when classification and context (their hashes) are given,
+    else v0.2.1. v0.3 terms end with classification_hash, then context_hash."""
     terms = [system_uri, task_id, inv, out, deps, canonical_timestamp(ts)]
     if classification is not None:
-        terms.append(classification)
+        assert context is not None, "a v0.3 message has both classification_hash and context_hash"
+        terms += [classification, context]
     return "|".join(terms)
 
 
-def proof_hash(system_uri, task_id, inv, out, deps, ts, classification=None) -> str:
-    msg = proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification)
+def earlier_draft_message(system_uri, task_id, inv, out, deps, ts, classification) -> str:
+    """The retired message of earlier drafts of v0.3, which ends at classification_hash."""
+    return "|".join([system_uri, task_id, inv, out, deps, canonical_timestamp(ts), classification])
+
+
+def proof_hash(system_uri, task_id, inv, out, deps, ts, classification=None, context=None) -> str:
+    msg = proof_hash_message(system_uri, task_id, inv, out, deps, ts, classification, context)
     return hashlib.sha256(msg.encode("utf-8")).hexdigest()
 
 
@@ -143,17 +150,36 @@ CLASSIFICATION = {
     },
 }
 CLASSIFICATION_HASH = canonical_hash(CLASSIFICATION)
+# The context of the §5.1 example: the Task was invoked within Task 4a7d1c2e-… of system xyz.
+CALLER_URI = f"{EXCHANGE}/systems/xyz"
+CALLER_TASK_ID = "4a7d1c2e-8b3f-4e6a-9c5d-2f1e0b9a8c7d"
+CONTEXT = {"invoked_by": {"system_uri": CALLER_URI, "task_id": CALLER_TASK_ID}}
+CONTEXT_HASH = canonical_hash(CONTEXT)
+EMPTY_CONTEXT = {}
 # The proof_hash every signature below covers: a v0.3 Proof Sketch (§5.5).
-PROOF_HASH = proof_hash(SYSTEM_URI, TASK_ID, INV, OUT, DEPS_EMPTY, TIMESTAMP, CLASSIFICATION_HASH)
+PROOF_HASH = proof_hash(SYSTEM_URI, TASK_ID, INV, OUT, DEPS_EMPTY, TIMESTAMP, CLASSIFICATION_HASH, CONTEXT_HASH)
 
 
-# ── proof_hash and classification_hash (§5.3, §5.5, §9.2, §11.5) ────────────────
+# ── proof_hash, classification_hash, and context_hash (§5.1, §5.3, §5.5, §9.2, §11.5) ─
+DEFAULT = object()
+
+
 def sketch(classification, *, spec_version="0.3.0", inv=INV, out=OUT, dependencies=(), timestamp=TIMESTAMP,
-           classification_hash=True) -> dict:
-    """A Proof Sketch (§5.2). classification_hash: True computes it, None omits it, a string sets it."""
-    meta = {"spec_version": spec_version, "spec_uri": "https://agenttrustprotocol.org/spec/" + ("v0.2" if formula_of(spec_version) == "v0.2.1" else "v0.3"),
-            "system_uri": SYSTEM_URI, "system_type": "agent", "task_id": TASK_ID,
+           classification_hash=True, context=DEFAULT, context_hash=True, system_uri=SYSTEM_URI,
+           task_id=TASK_ID, system_type="agent") -> dict:
+    """A Proof Sketch (§5.2). classification_hash and context_hash: True computes it, None omits it,
+    a string sets it. context: by default CONTEXT in a v0.3 sketch and absent in a v0.2.1 one;
+    None omits it."""
+    v021 = formula_of(spec_version) == "v0.2.1"
+    if context is DEFAULT:
+        context = None if v021 else CONTEXT
+    if v021 and context is None and context_hash is True:
+        context_hash = None
+    meta = {"spec_version": spec_version, "spec_uri": "https://agenttrustprotocol.org/spec/" + ("v0.2" if v021 else "v0.3"),
+            "system_uri": system_uri, "system_type": system_type, "task_id": task_id,
             "classification": classification}
+    if context is not None:
+        meta["context"] = context
     if spec_version is None:
         del meta["spec_version"], meta["spec_uri"]
     crypto = {"algorithm": "SHA-256", "invocation_hash": inv, "outcome_hash": out,
@@ -162,6 +188,10 @@ def sketch(classification, *, spec_version="0.3.0", inv=INV, out=OUT, dependenci
         crypto["classification_hash"] = canonical_hash(classification)
     elif classification_hash is not None:
         crypto["classification_hash"] = classification_hash
+    if context_hash is True:
+        crypto["context_hash"] = canonical_hash(context)
+    elif context_hash is not None:
+        crypto["context_hash"] = context_hash
     return {"atp_metadata": meta, "dependencies": list(dependencies), "cryptography": crypto,
             "timestamp": timestamp}
 
@@ -171,11 +201,20 @@ def sketch_message(sk: dict, formula: str) -> str:
     return proof_hash_message(
         sk["atp_metadata"]["system_uri"], sk["atp_metadata"]["task_id"], c["invocation_hash"],
         c["outcome_hash"], c["dependencies_hash"], sk["timestamp"],
-        c["classification_hash"] if formula == "v0.3" else None)
+        c["classification_hash"] if formula == "v0.3" else None,
+        c["context_hash"] if formula == "v0.3" else None)
 
 
 def sketch_hash(sk: dict, formula: str) -> str:
     return hashlib.sha256(sketch_message(sk, formula).encode("utf-8")).hexdigest()
+
+
+def earlier_draft_hash(sk: dict) -> str:
+    c = sk["cryptography"]
+    msg = earlier_draft_message(sk["atp_metadata"]["system_uri"], sk["atp_metadata"]["task_id"],
+                                c["invocation_hash"], c["outcome_hash"], c["dependencies_hash"],
+                                sk["timestamp"], c["classification_hash"])
+    return hashlib.sha256(msg.encode("utf-8")).hexdigest()
 
 
 def proof_hash_case(name: str, sk: dict) -> dict:
@@ -184,6 +223,8 @@ def proof_hash_case(name: str, sk: dict) -> dict:
     if formula == "v0.3":
         case["classification_canonical"] = rfc8785.dumps(sk["atp_metadata"]["classification"]).decode("utf-8")
         case["classification_hash"] = sk["cryptography"]["classification_hash"]
+        case["context_canonical"] = rfc8785.dumps(sk["atp_metadata"]["context"]).decode("utf-8")
+        case["context_hash"] = sk["cryptography"]["context_hash"]
     case["message"] = sketch_message(sk, formula)
     case["proof_hash"] = sketch_hash(sk, formula)
     return case
@@ -210,8 +251,48 @@ OTHER_CLASSIFICATION = {"description": "Free-form task description",
                                          capabilities=["text-generation"])}
 V021_SKETCH = sketch(CLASSIFICATION, spec_version="0.2.1", classification_hash=None)
 
+# Delegation through a Construct (§8.5): the Construct c0ffee, its agent a1b2b3 (SYSTEM_URI).
+CONSTRUCT_URI = f"{EXCHANGE}/systems/c0ffee"
+TOOL_USE = {"ontology": {"ontology_version": "0.3.0", "ontology_uri": "https://agenttrustprotocol.org/ontology/v0.3.0",
+                         "capabilities": ["tool-use"]}}
+R_TOKEN = "9b2e6f40-1c3d-4e5f-8a7b-6c5d4e3f2a10"   # the Construct's Task for a token-access agent
+U1 = "c1a2b3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"        # Tasks the Construct recorded for the agent's calls
+U2 = "d2b3c4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+R_PREV = "e3c4d5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f"    # an earlier Task of the Construct
+R_NEXT = "f4d5e6a7-b8c9-4d0e-9f1a-3b4c5d6e7f80"    # the Task that continues it
+A_NEXT = "a5e6f7b8-c9d0-4e1f-8a2b-4c5d6e7f8091"    # the agent's Task within R_NEXT
+
+
+def dep(system_uri, task_id, evaluated_at=None):
+    entry = {"system_uri": system_uri, "task_id": task_id}
+    if evaluated_at:
+        entry["evaluations"] = [{"evaluation_type": "integrity", "evaluation_result": "verified",
+                                 "evaluated_at": evaluated_at}]
+    return entry
+
+
+TOKEN_CALL_SKETCH = sketch(TOOL_USE, system_uri=CONSTRUCT_URI, system_type="construct", task_id=U1,
+                           context={"invoked_by": {"system_uri": CONSTRUCT_URI, "task_id": R_TOKEN}},
+                           timestamp="2026-12-07T10:29:50.25Z")
+TOKEN_R_SKETCH = sketch(UNCLASSIFIED, system_uri=CONSTRUCT_URI, system_type="construct", task_id=R_TOKEN,
+                        context=EMPTY_CONTEXT, dependencies=[dep(CONSTRUCT_URI, U1), dep(CONSTRUCT_URI, U2)],
+                        timestamp="2026-12-07T10:30:02.5Z")
+CONTINUED_SKETCH = sketch(UNCLASSIFIED, system_uri=CONSTRUCT_URI, system_type="construct", task_id=R_NEXT,
+                          context=EMPTY_CONTEXT,
+                          dependencies=[dep(CONSTRUCT_URI, R_PREV),
+                                        dep(SYSTEM_URI, A_NEXT, "2026-12-07T11:02:10.75Z")],
+                          timestamp="2026-12-07T11:02:11Z")
+
 ph_cases = [
-    proof_hash_case("the Proof Sketch of the §5.1 example", BASE_SKETCH),
+    proof_hash_case("the Proof Sketch of the §5.1 example: context.invoked_by names the caller's Task", BASE_SKETCH),
+    proof_hash_case("an empty context: nothing invoked the Task; context_hash is the hash of \"{}\"",
+                    sketch(CLASSIFICATION, context=EMPTY_CONTEXT)),
+    proof_hash_case("a Task a Construct recorded for a call made with a token: context.invoked_by names the "
+                    "Construct's own Task, no dependencies (§8.5)", TOKEN_CALL_SKETCH),
+    proof_hash_case("the Construct's Task for a token-access agent: empty context, and it lists the Tasks "
+                    "it recorded for the agent's calls among its dependencies (§8.5)", TOKEN_R_SKETCH),
+    proof_hash_case("a Construct's Task that continues an earlier one: it lists the earlier Task and the "
+                    "agent's Task among its dependencies (§8.5)", CONTINUED_SKETCH),
     proof_hash_case("unclassified, without a description", sketch(UNCLASSIFIED)),
     proof_hash_case("members in another order, non-ASCII and escaped characters, a dependency, "
                     "a timestamp without fractional seconds, spec_version 0.3.1",
@@ -244,8 +325,18 @@ def with_crypto(sk: dict, **members) -> dict:
 EXTRA_MEMBER = dict(CLASSIFICATION, confidence=0.9)
 EXTRA_ONTOLOGY_MEMBER = dict(CLASSIFICATION, ontology=dict(CLASSIFICATION["ontology"], industry="62"))
 relabeled = with_meta({**BASE_SKETCH, "cryptography": {k: v for k, v in BASE_SKETCH["cryptography"].items()
-                                                       if k != "classification_hash"}},
+                                                       if k not in ("classification_hash", "context_hash")}},
                       spec_version="0.2.1", classification=OTHER_CLASSIFICATION)
+del relabeled["atp_metadata"]["context"]
+OTHER_CONTEXT = {"invoked_by": {"system_uri": CALLER_URI, "task_id": "5b8e2d3f-9c4a-4f7b-8d6e-3a2f1c0b9d8e"}}
+
+
+def without_meta(sk: dict, member: str) -> dict:
+    return dict(sk, atp_metadata={k: v for k, v in sk["atp_metadata"].items() if k != member})
+
+
+def without_crypto(sk: dict, member: str) -> dict:
+    return dict(sk, cryptography={k: v for k, v in sk["cryptography"].items() if k != member})
 
 # Each negative case is a commit request's proof and proof_hash as an Exchange receives
 # them (§11.5), or as a verifier reads them back with the signatures of the first case:
@@ -282,11 +373,37 @@ ph_negative = [
     {"name": "classification_hash without the sha256: prefix", "reason": "hash_format",
      "proof": with_crypto(BASE_SKETCH, classification_hash=CLASSIFICATION_HASH[7:]),
      "proof_hash": PROOF_HASH},
+    {"name": "context changed after commit, context_hash kept", "reason": "context_hash_mismatch",
+     "proof": with_meta(BASE_SKETCH, context=OTHER_CONTEXT), "proof_hash": PROOF_HASH},
+    {"name": "context changed after commit to the empty context, context_hash kept", "reason": "context_hash_mismatch",
+     "proof": with_meta(BASE_SKETCH, context=EMPTY_CONTEXT), "proof_hash": PROOF_HASH},
+    {"name": "context and context_hash changed after commit, proof_hash kept", "reason": "proof_hash_mismatch",
+     "proof": sketch(CLASSIFICATION, context=OTHER_CONTEXT), "proof_hash": PROOF_HASH},
+    {"name": "v0.3 sketch without context (context_hash of the empty context kept)", "reason": "context_missing",
+     "proof": without_meta(sketch(CLASSIFICATION, context=EMPTY_CONTEXT), "context"),
+     "proof_hash": sketch_hash(sketch(CLASSIFICATION, context=EMPTY_CONTEXT), "v0.3")},
+    {"name": "v0.3 sketch without context_hash", "reason": "context_hash_missing",
+     "proof": without_crypto(BASE_SKETCH, "context_hash"), "proof_hash": PROOF_HASH},
+    {"name": "v0.3 sketch with the proof_hash of an earlier draft of v0.3 (message ending at classification_hash)",
+     "reason": "proof_hash_mismatch", "proof": BASE_SKETCH, "proof_hash": earlier_draft_hash(BASE_SKETCH)},
+    {"name": "v0.2.1 sketch given a context and context_hash, proof_hash by the v0.2.1 formula",
+     "reason": "context_not_allowed",
+     "proof": with_crypto(with_meta(V021_SKETCH, context=CONTEXT), context_hash=CONTEXT_HASH),
+     "proof_hash": sketch_hash(V021_SKETCH, "v0.2.1")},
+    {"name": "context_hash in uppercase", "reason": "hash_format",
+     "proof": with_crypto(BASE_SKETCH, context_hash="sha256:" + CONTEXT_HASH[7:].upper()),
+     "proof_hash": PROOF_HASH},
 ]
 for extra_name, extra in [("classification with a member outside §6.1", EXTRA_MEMBER),
                           ("ontology with a member outside §6.1", EXTRA_ONTOLOGY_MEMBER)]:
     sk = sketch(extra)
     ph_negative.append({"name": extra_name + ", hashes consistent", "reason": "classification_member",
+                        "proof": sk, "proof_hash": sketch_hash(sk, "v0.3")})
+for extra_name, extra in [("context with a member outside §5.1", dict(CONTEXT, reason="delegated")),
+                          ("invoked_by with a member outside §5.1",
+                           {"invoked_by": dict(CONTEXT["invoked_by"], commit_id="5d1c2b3a-7e8f-4a9b-8c0d-1e2f3a4b5c6d")})]:
+    sk = sketch(CLASSIFICATION, context=extra)
+    ph_negative.append({"name": extra_name + ", hashes consistent", "reason": "context_member",
                         "proof": sk, "proof_hash": sketch_hash(sk, "v0.3")})
 for version in ["0.30.0", "0.4.0", "0.3", ""]:
     sk = sketch(CLASSIFICATION, spec_version=version)
@@ -298,15 +415,20 @@ for neg in ph_negative:
     neg["expect"] = "rejected"
 
 # The integrity check of §9.2: a full Proof, as a Challenge returns it, against its sketch.
-FULL_INVOCATION = {"method": "query", "trigger": {"source": "user_api", "authenticated": True},
+# The request was unsigned; the invocation records what identified the caller (§5.1).
+FULL_INVOCATION = {"method": "query", "trigger": {"source": "agent", "requester_system_uri": CALLER_URI,
+                                                  "caller_task_id": CALLER_TASK_ID, "authenticated": True},
                    "input": {"query": "Summarize the attached report."}}
+# A request that identifies no caller's Task: the context is empty.
+UNINVOKED_INVOCATION = {"method": "query", "trigger": {"source": "user_api", "authenticated": True},
+                        "input": {"query": "Summarize the attached report."}}
 FULL_OUTCOME = {"result": {"response": "The report finds three open issues.", "actions": []},
                 "status": "success", "error": None}
 INTEGRITY_SKETCH = sketch(CLASSIFICATION, inv=canonical_hash(FULL_INVOCATION), out=canonical_hash(FULL_OUTCOME))
 
 
-def full_proof(sk: dict, **overrides) -> dict:
-    proof = {"atp_metadata": sk["atp_metadata"], "invocation": FULL_INVOCATION, "outcome": FULL_OUTCOME,
+def full_proof(sk: dict, invocation=None, **overrides) -> dict:
+    proof = {"atp_metadata": sk["atp_metadata"], "invocation": invocation or FULL_INVOCATION, "outcome": FULL_OUTCOME,
              "dependencies": sk["dependencies"], "cryptography": sk["cryptography"],
              "timestamp": sk["timestamp"],
              "storage": {"created_at": "2026-12-07T10:30:05.9Z", "ttl_days": 90,
@@ -320,6 +442,14 @@ OTHER_SKETCH = sketch(OTHER_CLASSIFICATION, inv=INTEGRITY_SKETCH["cryptography"]
 V021_INTEGRITY_SKETCH = sketch(CLASSIFICATION, spec_version="0.2.1", classification_hash=None,
                                inv=INTEGRITY_SKETCH["cryptography"]["invocation_hash"],
                                out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
+OTHER_CONTEXT_SKETCH = sketch(CLASSIFICATION, context=OTHER_CONTEXT,
+                              inv=INTEGRITY_SKETCH["cryptography"]["invocation_hash"],
+                              out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
+HIDDEN_CALLER_SKETCH = sketch(CLASSIFICATION, context=EMPTY_CONTEXT,
+                              inv=INTEGRITY_SKETCH["cryptography"]["invocation_hash"],
+                              out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
+UNINVOKED_SKETCH = sketch(CLASSIFICATION, context=EMPTY_CONTEXT, inv=canonical_hash(UNINVOKED_INVOCATION),
+                          out=INTEGRITY_SKETCH["cryptography"]["outcome_hash"])
 integrity_cases = [
     {"name": "the Proof as recorded", "expect": "verified",
      "sketch": INTEGRITY_SKETCH, "proof": full_proof(INTEGRITY_SKETCH)},
@@ -340,7 +470,26 @@ integrity_cases = [
      "sketch": {**INTEGRITY_SKETCH, "cryptography": {k: v for k, v in INTEGRITY_SKETCH["cryptography"].items()
                                                      if k != "classification_hash"}},
      "proof": full_proof(INTEGRITY_SKETCH)},
-    {"name": "a v0.2.1 Proof and sketch: steps 7–9 are skipped", "expect": "verified",
+    {"name": "context changed in the Proof, its context_hash kept (steps 10–11)", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH,
+     "proof": full_proof(INTEGRITY_SKETCH, atp_metadata=dict(INTEGRITY_SKETCH["atp_metadata"], context=OTHER_CONTEXT))},
+    {"name": "the Proof carries no context_hash", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH,
+     "proof": full_proof(INTEGRITY_SKETCH, cryptography={k: v for k, v in INTEGRITY_SKETCH["cryptography"].items()
+                                                         if k != "context_hash"})},
+    {"name": "the Proof carries no context", "expect": "compromised",
+     "sketch": INTEGRITY_SKETCH,
+     "proof": full_proof(INTEGRITY_SKETCH, atp_metadata={k: v for k, v in INTEGRITY_SKETCH["atp_metadata"].items()
+                                                         if k != "context"})},
+    {"name": "the sketch is served with another context (step 12)", "expect": "compromised",
+     "sketch": with_meta(INTEGRITY_SKETCH, context=OTHER_CONTEXT), "proof": full_proof(INTEGRITY_SKETCH)},
+    {"name": "context names another Task than the recorded request, hashes consistent (step 13)",
+     "expect": "compromised", "sketch": OTHER_CONTEXT_SKETCH, "proof": full_proof(OTHER_CONTEXT_SKETCH)},
+    {"name": "empty context although the recorded request identifies the caller, hashes consistent (step 13)",
+     "expect": "compromised", "sketch": HIDDEN_CALLER_SKETCH, "proof": full_proof(HIDDEN_CALLER_SKETCH)},
+    {"name": "empty context, and the recorded request identifies no caller", "expect": "verified",
+     "sketch": UNINVOKED_SKETCH, "proof": full_proof(UNINVOKED_SKETCH, invocation=UNINVOKED_INVOCATION)},
+    {"name": "a v0.2.1 Proof and sketch: steps 7–13 are skipped", "expect": "verified",
      "sketch": V021_INTEGRITY_SKETCH, "proof": full_proof(V021_INTEGRITY_SKETCH)},
     {"name": "a v0.2.1 Proof and sketch with different classifications: not bound in v0.2.1",
      "expect": "verified", "sketch": V021_INTEGRITY_SKETCH,
@@ -351,12 +500,16 @@ integrity_cases = [
 proof_hash_vectors = {
     "description": "proof_hash (§5.5). A v0.3 Proof Sketch (spec_version beginning \"0.3.\") carries "
                    "cryptography.classification_hash = \"sha256:\" + hex(SHA-256(RFC 8785 canonical JSON of "
-                   "atp_metadata.classification)), and proof_hash = hex(SHA-256(UTF-8(system_uri|task_id|"
-                   "invocation_hash|outcome_hash|dependencies_hash|timestamp|classification_hash))). A v0.2.1 "
-                   "Proof Sketch (spec_version beginning \"0.2.\") carries no classification_hash and its "
-                   "message ends at timestamp. Any other spec_version selects no formula. In each case "
-                   "message is the UTF-8 text hashed and classification_canonical the text hashed into "
-                   "classification_hash.",
+                   "atp_metadata.classification)), atp_metadata.context (the empty object when nothing invoked "
+                   "the Task, §5.1), and cryptography.context_hash = \"sha256:\" + hex(SHA-256(RFC 8785 "
+                   "canonical JSON of atp_metadata.context)); proof_hash = hex(SHA-256(UTF-8(system_uri|task_id|"
+                   "invocation_hash|outcome_hash|dependencies_hash|timestamp|classification_hash|context_hash))). "
+                   "A v0.2.1 Proof Sketch (spec_version beginning \"0.2.\") carries neither classification_hash "
+                   "nor context nor context_hash, and its message ends at timestamp. Any other spec_version "
+                   "selects no formula. In each case message is the UTF-8 text hashed, and "
+                   "classification_canonical and context_canonical the texts hashed into classification_hash "
+                   "and context_hash. The message of earlier drafts of v0.3, which ends at classification_hash, "
+                   "is retired.",
     "selection": {
         "description": "The formula a sketch's atp_metadata.spec_version selects; null: none, the commit is "
                        "rejected and the sketch fails verification.",
@@ -370,14 +523,20 @@ proof_hash_vectors = {
                        "proof.atp_metadata.classification differs), proof_hash_mismatch (proof_hash recomputed "
                        "with the formula selected differs, so no signature over the given proof_hash covers "
                        "this sketch), classification_hash_missing, classification_hash_not_allowed (a v0.2.1 "
-                       "sketch carries one), classification_member (a member outside §6.1), hash_format, "
+                       "sketch carries one), classification_member (a member outside §6.1), "
+                       "context_hash_mismatch (the hash recomputed from proof.atp_metadata.context differs), "
+                       "context_missing, context_hash_missing, context_not_allowed (a v0.2.1 sketch carries "
+                       "a context or context_hash), context_member (a member outside §5.1), hash_format, "
                        "spec_version (no formula selected). An implementation may report the first failing "
                        "check; the cases are built so that the named one fails.",
         "cases": ph_negative,
     },
     "integrity": {
         "description": "The check of §9.2: the full Proof a Challenge returns against the committed Proof "
-                       "Sketch. verified: every step passes; compromised: a step fails.",
+                       "Sketch. verified: every step passes; compromised: a step fails. Step 13 compares the "
+                       "context with the caller the recorded request identifies; these Proofs record an unsigned "
+                       "request, whose caller is invocation.trigger.requester_system_uri and "
+                       "invocation.trigger.caller_task_id (§5.1).",
         "cases": integrity_cases,
     },
 }
@@ -512,6 +671,7 @@ system_commit_signature = {
         "system_uri": SYSTEM_URI, "task_id": TASK_ID, "invocation_hash": INV, "outcome_hash": OUT,
         "dependencies_hash": DEPS_EMPTY, "timestamp": TIMESTAMP,
         "classification": CLASSIFICATION, "classification_hash": CLASSIFICATION_HASH,
+        "context": CONTEXT, "context_hash": CONTEXT_HASH,
     },
     "proof_hash": PROOF_HASH,
     "message": commit_msg,
@@ -766,7 +926,7 @@ vectors = {
     "description": "ATP v0.3.0 (draft) Exchange vectors: ML-DSA-65 countersignature and GET /exchange/keys "
                    "(§11.4), system commit signature (§11.6), registration key_proof (§4.5), did:web and DID "
                    "documents, key changes and key history (§4.6), signed assessments (§9.3), proof_hash with "
-                   "classification_hash and the integrity check (§5.5, §9.2). Every proof_hash that a "
+                   "classification_hash and context_hash and the integrity check (§5.1, §5.5, §9.2). Every proof_hash that a "
                    "signature here covers is that of a v0.3 Proof Sketch. Keys and signatures are "
                    "base64url without padding. Seeds are the FIPS 204 "
                    "key generation seed; signatures are deterministic ML-DSA with an empty context.",
