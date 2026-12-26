@@ -35,18 +35,23 @@ made within another Task, its one member `invoked_by` names that Task: the reque
 `caller_task_id` and the caller's System URI (from the signed invocation's `iss`, or the
 request's `requester_system_uri` when it is unsigned); otherwise the context is `{}`. The
 invocation records what identified the caller, and a Challenger checks the context against it.
-A context may name a Task not yet committed (§5.1, §9.2).
+A context may name a Task not yet committed (§5.1, §9.2). A context is `{}` or carries a
+complete `invoked_by`; compare its `system_uri` with a System URI by the DID each names, not as
+strings (§5.1). This Task's context is not the request's context of §7.2, which keeps its name
+and its role of passing dependencies.
 
 **Earlier drafts of v0.3.** Records made under earlier drafts of v0.3, whose `proof_hash` ends at
-`classification_hash`, do not verify under this draft (§5.5, §17).
+`classification_hash`, do not verify under this draft. An Exchange may keep serving the records
+it accepted under an earlier draft, marked as such, and accepts no new commit under an earlier
+formula (§5.5, §17).
 
 **Canonical JSON.** Refuse, and hash or sign nothing derived from, JSON texts with duplicate
 member names, unpaired surrogates, or integers beyond 2^53 − 1 (§5.3).
 
 **Answers whose commit cannot be read.** A caller that has received a complete answer and cannot
 read the commit of the Task it names waits at most 300 seconds, then records the answer as
-received, lists the Task with Integrity `compromised`, submits an assessment, and commits its own
-Task (§8.2). Dependencies otherwise name only committed Tasks (§8.4).
+received (in `outcome.received`, `[{system_uri, task_id, answer}]`), lists the Task with
+Integrity `compromised`, submits an assessment, and commits its own Task (§8.2). Dependencies otherwise name only committed Tasks (§8.4).
 
 **Reading commitments.** A commitment is readable by the parties to it: the system that committed
 it, the systems it names in its dependencies or context, and the systems whose commitments name

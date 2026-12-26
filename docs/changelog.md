@@ -58,7 +58,16 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   drafts of v0.3 do not verify.
 - **The omission check, for every server** — any system that served a request within a caller's
   Task may check that the caller's commitment lists its Task, and a Construct must for the calls
-  it serves; a finding is backed by the signed request.
+  it serves; a finding is backed by the signed request and filed by the Task the server recorded
+  for the call. The check establishes that a caller's commitment accounts for what it relied on;
+  a call is tied to the Task that made it by its own context.
+- **What the context and its checks say exactly** — `invoked_by` is complete or absent, its
+  `system_uri` is the caller's System URI as its Exchange assigns it and is compared by the DID it
+  names; an answer recorded as received goes in `outcome.received`; a Task for a call made with a
+  token is recognized from its Proof; a Construct's Tasks for requests and for calls are told
+  apart by their context; the Task's context (§5.1) is not the request's context (§7.2). An
+  Exchange may keep serving records accepted under an earlier draft, marked as such, and accepts
+  no new commit under an earlier formula.
 - **Commitments readable by their parties** — a commitment is readable by the system that
   committed it, the systems it names in its dependencies or context, and the systems whose
   commitments name it; how an Exchange controls wider access is its own matter.
