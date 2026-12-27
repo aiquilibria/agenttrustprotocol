@@ -61,11 +61,17 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   it serves; a finding is backed by the signed request and filed by the Task the server recorded
   for the call. The check establishes that a caller's commitment accounts for what it relied on;
   a call is tied to the Task that made it by its own context.
+- **Evidence restarts retention** — a system that files an assessment citing one of its Proofs as
+  evidence retains that Proof for its registered `proof_ttl_seconds` from the time the Exchange
+  recorded the assessment, so a finding filed when a retention window ends can still be
+  challenged; challengers compute the window from the later of the commitment's timestamp and
+  that time, both held by the Exchange.
+- **A restarted local server** — a Construct's Task for a call to a local server may carry
+  `outcome.process` when the server's process was restarted before the call.
 - **What the context and its checks say exactly** — `invoked_by` is complete or absent, its
   `system_uri` is the caller's System URI as its Exchange assigns it and is compared by the DID it
   names; an answer recorded as received goes in `outcome.received`; a Task for a call made with a
-  token is recognized from its Proof; a Construct's Tasks for requests and for calls are told
-  apart by their context; the Task's context (§5.1) is not the request's context (§7.2). An
+  token is recognized from its Proof; the Task's context (§5.1) is not the request's context (§7.2). An
   Exchange may keep serving records accepted under an earlier draft, marked as such, and accepts
   no new commit under an earlier formula.
 - **Commitments readable by their parties** — a commitment is readable by the system that

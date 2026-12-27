@@ -53,6 +53,15 @@ read the commit of the Task it names waits at most 300 seconds, then records the
 received (in `outcome.received`, `[{system_uri, task_id, answer}]`), lists the Task with
 Integrity `compromised`, submits an assessment, and commits its own Task (§8.2). Dependencies otherwise name only committed Tasks (§8.4).
 
+**Evidence restarts retention.** When you file an assessment with an `assessor_task_id` naming one
+of your Tasks and an `evidence_hash` (an omission finding, §9.5, or a finding on an answer whose
+commit cannot be read, §8.2), keep that Task's Proof at least `proof_ttl_seconds` from the
+assessment's `recorded_at`, which `POST /assess` returns, and answer Challenges for it until then;
+`-32002` only after. Do not rewrite the stored Proof: keep the later end of retention beside it.
+File a finding that becomes due at the end of a retention window before you delete the Proof
+that backs it. Challengers compute a Task's window from the later of its commitment's `timestamp`
+and the latest such `recorded_at` (§5.1, §12.2).
+
 **Reading commitments.** A commitment is readable by the parties to it: the system that committed
 it, the systems it names in its dependencies or context, and the systems whose commitments name
 it. How an Exchange controls wider access is its own matter (§5.2, §12.1).
@@ -95,7 +104,9 @@ chains or tokens, while that Task is open; records each call as a Task whose con
 caller's Task, with no dependency on its own Task or on earlier calls, and commits it before it
 returns the response; for an agent with token access, lets its own Task stand for the agent,
 naming it in the context of each call's Task and listing those Tasks; records streams completely;
-and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). It
+and runs the omission check (§4.3, §4.4, §7.8, §8.5, §9.5). A Task it records for a call to a
+local server may carry `outcome.process` when the server's process was restarted before the call
+(§5.6). It
 classifies the Tasks it records for calls with `tool-use` unless a more specific identifier applies (§6.2,
 ontology v0.3.0).
 
