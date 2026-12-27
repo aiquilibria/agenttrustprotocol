@@ -62,6 +62,22 @@ File a finding that becomes due at the end of a retention window before you dele
 that backs it. Challengers compute a Task's window from the later of its commitment's `timestamp`
 and the latest such `recorded_at` (§5.1, §12.2).
 
+**Keep the evidence until the omission check is settled.** Keep the Proof of each Task you recorded
+for a call made within a caller's Task until the caller's Task is committed and you have checked
+it, or, while it is not committed, until the end of the caller's retention window (the
+`proof_ttl_seconds` of the caller's system record after the call), which can be later than your
+own; you may keep it in steps, each until your next run of the check. When the caller's
+`proof_ttl_seconds` cannot be read, never count its window: keep the Proof for your own window
+only, read the record again on each check, and end the check of an uncommitted caller Task
+without a finding when your window ends. Calls made with a token are not checked and need nothing
+more (§9.5).
+
+**Challenging the evidence of a finding.** When you reach a Task through a finding (you hold the
+assessment: assessor system, `assessor_task_id`, `evidence_hash`, `recorded_at`), count its
+`recorded_at` in the Task's retention window, check that the Proof you receive hashes to the
+`evidence_hash`, and take `-32001`, `-32002`, or no answer before that window ends as a Proof the
+target cannot produce. Without such an assessment, count the commitment alone (§12.2).
+
 **Reading commitments.** A commitment is readable by the parties to it: the system that committed
 it, the systems it names in its dependencies or context, and the systems whose commitments name
 it. How an Exchange controls wider access is its own matter (§5.2, §12.1).

@@ -66,6 +66,16 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   recorded the assessment, so a finding filed when a retention window ends can still be
   challenged; challengers compute the window from the later of the commitment's timestamp and
   that time, both held by the Exchange.
+- **Evidence kept until the omission check is settled** — the Proof of a Task recorded for a call
+  is retained until the caller's Task is committed and checked or, while it is not, until the end
+  of the caller's retention window (its registered `proof_ttl_seconds`, which may be longer than
+  the server's), so the finding then due is filed with its evidence present. A caller window that
+  cannot be read is never counted; the Proof is then kept for the server's own window only. Calls
+  made with a token are unaffected.
+- **Challenging the evidence of a finding** — a challenger that reached a Task through a finding
+  counts the finding's `recorded_at` in the Task's retention window and checks the Proof against
+  its `evidence_hash`; without such a finding it counts the commitment alone, which never calls a
+  Proof unproducible too early.
 - **A restarted local server** — a Construct's Task for a call to a local server may carry
   `outcome.process` when the server's process was restarted before the call.
 - **What the context and its checks say exactly** — `invoked_by` is complete or absent, its
