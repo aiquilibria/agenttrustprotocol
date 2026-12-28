@@ -76,6 +76,13 @@ Delegation and post-quantum readiness, within ATP's existing roles and records. 
   counts the finding's `recorded_at` in the Task's retention window and checks the Proof against
   its `evidence_hash`; without such a finding it counts the commitment alone, which never calls a
   Proof unproducible too early.
+- **Silence counts only after persistence** — for every Challenge, `-32001` or `-32002` inside the
+  retention window is decisive at once, but no answer counts as failing to produce the Proof only
+  after the challenger has retried for a bounded period (300 seconds by default, never more, the
+  bound used for a missing commit) with at least three freshly signed attempts, all inside the
+  window. One unanswered attempt establishes nothing; denials, a refused transport, and a canceled
+  Challenge are undetermined. A challenger records the finding only once it is established and
+  need not hold its commit or its principal's answer meanwhile.
 - **A restarted local server** — a Construct's Task for a call to a local server may carry
   `outcome.process` when the server's process was restarted before the call.
 - **What the context and its checks say exactly** — `invoked_by` is complete or absent, its

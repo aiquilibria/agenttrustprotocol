@@ -74,9 +74,21 @@ more (§9.5).
 
 **Challenging the evidence of a finding.** When you reach a Task through a finding (you hold the
 assessment: assessor system, `assessor_task_id`, `evidence_hash`, `recorded_at`), count its
-`recorded_at` in the Task's retention window, check that the Proof you receive hashes to the
-`evidence_hash`, and take `-32001`, `-32002`, or no answer before that window ends as a Proof the
-target cannot produce. Without such an assessment, count the commitment alone (§12.2).
+`recorded_at` in the Task's retention window and check that the Proof you receive hashes to the
+`evidence_hash`. Without such an assessment, count the commitment alone (§12.2).
+
+**Silence on a Challenge.** For any Challenge, take `-32001` or `-32002` inside the Task's
+retention window as a Proof the target cannot produce, at once and without retrying. Do not take a
+single unanswered Challenge as one: retry for a bounded period, by default 300 seconds from your
+first attempt and never more than 300, with at least three attempts (the first, one between, and
+the last at the end of the period; no two consecutive attempts more than half the period apart;
+backing off, for example at 0, 50, 150, and 300 seconds), each a freshly signed Challenge. Count the silence only when no
+attempt was answered and all of them fell inside the window. Treat `-32003` to `-32007`, a
+transport your own policy refused, and a Challenge you canceled as undetermined. Record
+`compromised` only after the decisive answer or the last attempt, keep the times of your attempts
+as your evidence, keep that record across a restart so that you resume rather than restart the
+period, and do not hold your commit or your principal's answer for it: record the outcome as a
+signed assessment if you have committed meanwhile (§12.2).
 
 **Reading commitments.** A commitment is readable by the parties to it: the system that committed
 it, the systems it names in its dependencies or context, and the systems whose commitments name
