@@ -42,7 +42,7 @@ layer that all of them currently lack.
 
 ## Status
 
-ATP v0.2.0 is a **draft specification**. It is published for community review and
+ATP v0.2.1 is a **draft specification**. It is published for community review and
 is subject to change. An official [Python SDK](https://github.com/aiquilibria/atp-python)
 implements the current version. Feedback is welcomed via
 [GitHub Issues](https://github.com/aiquilibria/agenttrustprotocol/issues).

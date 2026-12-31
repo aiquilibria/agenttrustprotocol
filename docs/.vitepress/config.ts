@@ -31,6 +31,7 @@ export default defineConfig({
           items: [
             { text: 'v0.2 (current)', link: '/spec/v0.2' },
             { text: 'v0.1 (superseded)', link: '/spec/v0.1' },
+            { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
             { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
           ],
         },
@@ -72,7 +73,7 @@ export default defineConfig({
 
     banner: {
       dismissable: false,
-      text: '⚠️ ATP v0.2.0 is a draft specification. It may change before final release.',
+      text: '⚠️ ATP v0.2.1 is a draft specification. It may change before final release.',
     },
   },
 })
