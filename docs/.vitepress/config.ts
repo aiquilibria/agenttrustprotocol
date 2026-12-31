@@ -1,5 +1,30 @@
 import { defineConfig } from 'vitepress'
 
+// The latest version: what the main pages show.
+const specVersions = {
+  text: 'ATP Specification',
+  items: [
+    { text: 'v0.3 (draft)', link: '/spec/v0.3' },
+    { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
+    { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
+    { text: 'Archive', link: '/archive' },
+  ],
+}
+
+// Earlier versions. Their addresses never change: committed records and
+// citations name them.
+const archive = {
+  text: 'Archive',
+  items: [
+    { text: 'About the archive', link: '/archive' },
+    { text: 'Specification v0.2.1', link: '/spec/v0.2' },
+    { text: 'Specification v0.1', link: '/spec/v0.1' },
+    { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
+    { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
+    { text: 'Latest version: v0.3 (draft)', link: '/spec/v0.3' },
+  ],
+}
+
 export default defineConfig({
   title: 'Agent Trust Protocol',
   description: 'An open protocol for verifiable AI agent task execution.',
@@ -18,41 +43,75 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'Specification', link: '/spec/v0.2' },
+      {
+        text: 'Specification',
+        items: [
+          { text: 'v0.3 (draft)', link: '/spec/v0.3' },
+          { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
+          { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
+        ],
+      },
+      { text: 'Archive', link: '/archive' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'Contributing', link: '/contributing' },
       { text: 'FAQ', link: '/faq' },
     ],
 
     sidebar: {
-      '/spec/': [
+      // The latest version's pages show only the latest version; the archived
+      // pages show the archive.
+      '/ontology/v0.3.0': [specVersions],
+      '/migrating-v0.2-to-v0.3': [specVersions],
+      '/ontology/': [archive],
+      '/archive': [archive],
+      '/spec/v0.1': [archive],
+      '/spec/v0.3': [
+        specVersions,
         {
-          text: 'ATP Specification',
+          text: 'On this page',
           items: [
-            { text: 'v0.2 (current)', link: '/spec/v0.2' },
-            { text: 'v0.1 (superseded)', link: '/spec/v0.1' },
-            { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
-            { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
+            { text: 'Abstract', link: '/spec/v0.3#abstract' },
+            { text: '1. Introduction', link: '/spec/v0.3#_1-introduction' },
+            { text: '2. Terminology', link: '/spec/v0.3#_2-terminology' },
+            { text: '3. Architecture', link: '/spec/v0.3#_3-architecture-overview' },
+            { text: '4. System Types', link: '/spec/v0.3#_4-atp-compliant-system-types' },
+            { text: '5. Proof Structure', link: '/spec/v0.3#_5-proof-structure' },
+            { text: '6. Task Classification', link: '/spec/v0.3#_6-task-classification-ontology' },
+            { text: '7. Communication', link: '/spec/v0.3#_7-communication-protocols' },
+            { text: '8. Core Patterns', link: '/spec/v0.3#_8-core-patterns' },
+            { text: '9. Verification', link: '/spec/v0.3#_9-verification-assessment' },
+            { text: '10. Authorization', link: '/spec/v0.3#_10-authorization' },
+            { text: '11. ATP Exchange', link: '/spec/v0.3#_11-atp-exchange' },
+            { text: '12. API Specifications', link: '/spec/v0.3#_12-api-specifications' },
+            { text: '13. Security', link: '/spec/v0.3#_13-security-considerations' },
+            { text: '14. Implementation', link: '/spec/v0.3#_14-implementation-requirements' },
+            { text: '15. Extensions', link: '/spec/v0.3#_15-extensions-optional' },
+            { text: '16. Roadmap', link: '/spec/v0.3#_16-roadmap' },
+            { text: '17. Changes from v0.2.1', link: '/spec/v0.3#_17-changes-from-v0-2-1' },
+            { text: 'Appendix A. Delegation Chain', link: '/spec/v0.3#appendix-a-example-delegation-chain' },
           ],
         },
+      ],
+      '/spec/v0.2': [
+        archive,
         {
           text: 'On this page',
           items: [
             { text: 'Abstract', link: '/spec/v0.2#abstract' },
-            { text: '1. Introduction', link: '/spec/v0.2#1-introduction' },
-            { text: '2. Terminology', link: '/spec/v0.2#2-terminology' },
-            { text: '3. Architecture', link: '/spec/v0.2#3-architecture-overview' },
-            { text: '4. System Types', link: '/spec/v0.2#4-atp-compliant-system-types' },
-            { text: '5. Proof Structure', link: '/spec/v0.2#5-proof-structure' },
-            { text: '6. Task Classification', link: '/spec/v0.2#6-task-classification-ontology' },
-            { text: '7. Communication', link: '/spec/v0.2#7-communication-protocols' },
-            { text: '8. Core Patterns', link: '/spec/v0.2#8-core-patterns' },
-            { text: '9. Verification', link: '/spec/v0.2#9-verification-assessment' },
-            { text: '10. Authorization', link: '/spec/v0.2#10-authorization' },
-            { text: '11. ATP Exchange', link: '/spec/v0.2#11-atp-exchange' },
-            { text: '12. API Specifications', link: '/spec/v0.2#12-api-specifications' },
-            { text: '13. Security', link: '/spec/v0.2#13-security-considerations' },
-            { text: '14. Implementation', link: '/spec/v0.2#14-implementation-requirements' },
+            { text: '1. Introduction', link: '/spec/v0.2#_1-introduction' },
+            { text: '2. Terminology', link: '/spec/v0.2#_2-terminology' },
+            { text: '3. Architecture', link: '/spec/v0.2#_3-architecture-overview' },
+            { text: '4. System Types', link: '/spec/v0.2#_4-atp-compliant-system-types' },
+            { text: '5. Proof Structure', link: '/spec/v0.2#_5-proof-structure' },
+            { text: '6. Task Classification', link: '/spec/v0.2#_6-task-classification-ontology' },
+            { text: '7. Communication', link: '/spec/v0.2#_7-communication-protocols' },
+            { text: '8. Core Patterns', link: '/spec/v0.2#_8-core-patterns' },
+            { text: '9. Verification', link: '/spec/v0.2#_9-verification-assessment' },
+            { text: '10. Authorization', link: '/spec/v0.2#_10-authorization' },
+            { text: '11. ATP Exchange', link: '/spec/v0.2#_11-atp-exchange' },
+            { text: '12. API Specifications', link: '/spec/v0.2#_12-api-specifications' },
+            { text: '13. Security', link: '/spec/v0.2#_13-security-considerations' },
+            { text: '14. Implementation', link: '/spec/v0.2#_14-implementation-requirements' },
           ],
         },
       ],
@@ -73,7 +132,7 @@ export default defineConfig({
 
     banner: {
       dismissable: false,
-      text: '⚠️ ATP v0.2.1 is a draft specification. It may change before final release.',
+      text: '⚠️ ATP v0.3 is a draft specification. It may change before final release.',
     },
   },
 })

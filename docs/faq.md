@@ -24,11 +24,12 @@ proving what an agent *did*. They are complementary: ATP uses API keys (which ma
 OAuth) for authentication, but its core value is the verifiable task execution record, not
 identity.
 
-## Is v0.1 stable?
+## Is the specification stable?
 
-No. v0.1.0 is a draft specification published for community review. It may change before a
-stable release. Implementations built against v0.1 should expect to track changes as the spec
-evolves.
+No. v0.3, the latest version, is a draft specification published for community review, and it
+may change before a stable release. Implementations should expect to track changes as the spec
+evolves; see [Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Earlier versions are in the
+[archive](/archive).
 
 ## Who maintains ATP?
 
@@ -37,9 +38,9 @@ open for community contribution via GitHub Issues and PRs.
 
 ## How do I implement ATP?
 
-Start with the [specification](/spec/v0.1). Any compliant implementation must support the Proof
-structure (Section 3), the Exchange API (Section 5), and the Challenge-response protocol
-(Section 6). For questions, reach out at [atp@aiquilibria.com](mailto:atp@aiquilibria.com).
+Start with the [specification](/spec/v0.3). Any compliant implementation must support the Proof
+structure (Section 5), the Exchange API (Section 12.1), and the Challenge-response protocol
+(Section 12.2). For questions, reach out at [atp@aiquilibria.com](mailto:atp@aiquilibria.com).
 
 ## Which agent frameworks does ATP support?
 
