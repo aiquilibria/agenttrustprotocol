@@ -1,15 +1,27 @@
 import { defineConfig } from 'vitepress'
 
+// The latest version: what the main pages show.
 const specVersions = {
   text: 'ATP Specification',
   items: [
     { text: 'v0.3 (draft)', link: '/spec/v0.3' },
-    { text: 'v0.2 (current)', link: '/spec/v0.2' },
-    { text: 'v0.1 (superseded)', link: '/spec/v0.1' },
-    { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
     { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
+    { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
+    { text: 'Archive', link: '/archive' },
+  ],
+}
+
+// Earlier versions. Their addresses never change: committed records and
+// citations name them.
+const archive = {
+  text: 'Archive',
+  items: [
+    { text: 'About the archive', link: '/archive' },
+    { text: 'Specification v0.2.1', link: '/spec/v0.2' },
+    { text: 'Specification v0.1', link: '/spec/v0.1' },
     { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
     { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
+    { text: 'Latest version: v0.3 (draft)', link: '/spec/v0.3' },
   ],
 }
 
@@ -34,18 +46,25 @@ export default defineConfig({
       {
         text: 'Specification',
         items: [
-          { text: 'v0.2 (current)', link: '/spec/v0.2' },
           { text: 'v0.3 (draft)', link: '/spec/v0.3' },
+          { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
           { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
         ],
       },
+      { text: 'Archive', link: '/archive' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'Contributing', link: '/contributing' },
       { text: 'FAQ', link: '/faq' },
     ],
 
     sidebar: {
-      // The v0.3 draft has its own outline; every other page under /spec/ uses v0.2's.
+      // The latest version's pages show only the latest version; the archived
+      // pages show the archive.
+      '/ontology/v0.3.0': [specVersions],
+      '/migrating-v0.2-to-v0.3': [specVersions],
+      '/ontology/': [archive],
+      '/archive': [archive],
+      '/spec/v0.1': [archive],
       '/spec/v0.3': [
         specVersions,
         {
@@ -73,8 +92,8 @@ export default defineConfig({
           ],
         },
       ],
-      '/spec/': [
-        specVersions,
+      '/spec/v0.2': [
+        archive,
         {
           text: 'On this page',
           items: [
@@ -113,7 +132,7 @@ export default defineConfig({
 
     banner: {
       dismissable: false,
-      text: '⚠️ ATP v0.2.1 is a draft specification. It may change before final release.',
+      text: '⚠️ ATP v0.3 is a draft specification. It may change before final release.',
     },
   },
 })

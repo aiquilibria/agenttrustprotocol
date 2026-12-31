@@ -26,10 +26,10 @@ identity.
 
 ## Is the specification stable?
 
-No. v0.2.1, the current version, is a draft specification published for community review, and
-v0.3 is in draft alongside it. Both may change before a stable release. Implementations should
-expect to track changes as the spec evolves; see
-[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3).
+No. v0.3, the latest version, is a draft specification published for community review, and it
+may change before a stable release. Implementations should expect to track changes as the spec
+evolves; see [Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Earlier versions are in the
+[archive](/archive).
 
 ## Who maintains ATP?
 
@@ -38,7 +38,7 @@ open for community contribution via GitHub Issues and PRs.
 
 ## How do I implement ATP?
 
-Start with the [specification](/spec/v0.2). Any compliant implementation must support the Proof
+Start with the [specification](/spec/v0.3). Any compliant implementation must support the Proof
 structure (Section 5), the Exchange API (Section 12.1), and the Challenge-response protocol
 (Section 12.2). For questions, reach out at [atp@aiquilibria.com](mailto:atp@aiquilibria.com).
 

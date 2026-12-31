@@ -8,7 +8,7 @@ hero:
   actions:
     - theme: brand
       text: Read the Specification
-      link: /spec/v0.2
+      link: /spec/v0.3
     - theme: alt
       text: View on GitHub
       link: https://github.com/aiquilibria/agenttrustprotocol
@@ -42,9 +42,11 @@ layer that all of them currently lack.
 
 ## Status
 
-ATP v0.2.1 is a **draft specification**. It is published for community review and
-is subject to change. An official [Python SDK](https://github.com/aiquilibria/atp-python)
-implements the current version. The [v0.3 draft](/spec/v0.3), which adds delegation through
-Constructs and post-quantum cryptography, is published for review alongside it; see
-[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Feedback is welcomed via
+ATP v0.3 is a **draft specification**. It adds delegation through Constructs, signing keys
+registered by every system, and post-quantum cryptography. It is published for community review
+and is subject to change. The [Python SDK](https://github.com/aiquilibria/atp-python) implements
+it. Feedback is welcomed via
 [GitHub Issues](https://github.com/aiquilibria/agenttrustprotocol/issues).
+
+Earlier versions, v0.2.1 among them, are in the [archive](/archive);
+[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3) lists what an implementation changes.
