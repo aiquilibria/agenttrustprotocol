@@ -26,9 +26,11 @@ identity.
 
 ## Is the specification stable?
 
-No. v0.3, the latest version, is a draft specification published for community review, and it
-may change before a stable release. Implementations should expect to track changes as the spec
-evolves; see [Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Earlier versions are in the
+The text of each version is fixed once it is published: v0.3, the current version, changes
+only through a later version, listed in the [changelog](/changelog). The protocol as a whole is
+published for community review and is not the work of a standards body, so later versions may
+change it, and implementations should expect to track them; see
+[Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3). Earlier versions are in the
 [archive](/archive).
 
 ## Who maintains ATP?

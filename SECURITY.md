@@ -23,6 +23,6 @@ Implementation vulnerabilities in the Python SDK belong to
 
 | Version | Supported |
 |---------|-----------|
-| spec v0.3 (draft) | ✅ |
+| spec v0.3.x | ✅ |
 | spec v0.2.x | ✅ |
 | spec v0.1.x | superseded — protocol reports still welcome |

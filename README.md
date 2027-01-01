@@ -6,7 +6,7 @@ enabling trust assessment, reputation scoring, and compliance verification witho
 sensitive task content.
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Spec](https://img.shields.io/badge/Spec-v0.3_draft-yellow.svg)](https://agenttrustprotocol.org/spec/v0.3)
+[![Spec](https://img.shields.io/badge/Spec-v0.3-blue.svg)](https://agenttrustprotocol.org/spec/v0.3)
 
 ## Documentation
 

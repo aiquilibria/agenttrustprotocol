@@ -6,7 +6,7 @@ outline: deep
 # Migrating from v0.2 to v0.3
 
 This page lists what an implementation of ATP v0.2.1 changes to implement the
-[v0.3 draft](/spec/v0.3), and what stays valid. Section numbers refer to the v0.3 draft;
+[v0.3](/spec/v0.3), and what stays valid. Section numbers refer to v0.3;
 [§17](/spec/v0.3#_17-changes-from-v0-2-1) lists every change.
 
 ## What every system changes
@@ -40,9 +40,9 @@ complete `invoked_by`; compare its `system_uri` with a System URI by the DID eac
 strings (§5.1). This Task's context is not the request's context of §7.2, which keeps its name
 and its role of passing dependencies.
 
-**Earlier drafts of v0.3.** Records made under earlier drafts of v0.3, whose `proof_hash` ends at
-`classification_hash`, do not verify under this draft. An Exchange may keep serving the records
-it accepted under an earlier draft, marked as such, and accepts no new commit under an earlier
+**Drafts of v0.3.** Records made under drafts of v0.3 that preceded its publication, whose
+`proof_hash` ends at `classification_hash`, do not verify under v0.3.0. An Exchange may keep serving the records
+it accepted under such a draft, marked as such, and accepts no new commit under an earlier
 formula (§5.5, §17).
 
 **Canonical JSON.** Refuse, and hash or sign nothing derived from, JSON texts with duplicate
