@@ -25,7 +25,7 @@ features:
   - title: AI Bill of Materials
     details: Dependency declarations in each proof enable full reconstruction of the execution graph for any task in the system.
   - title: Trust at Scale
-    details: Lightweight proof sketches (~1–2 KB) are designed for high-volume multi-agent deployments across organizational boundaries.
+    details: A proof sketch is a few kilobytes whatever the size of the task, designed for high-volume multi-agent deployments across organizational boundaries.
 ---
 
 ## What is ATP?
@@ -42,10 +42,10 @@ layer that all of them currently lack.
 
 ## Status
 
-ATP v0.3 is a **draft specification**. It adds delegation through Constructs, signing keys
-registered by every system, and post-quantum cryptography. It is published for community review
-and is subject to change. The [Python SDK](https://github.com/aiquilibria/atp-python) implements
-it. Feedback is welcomed via
+The current version is **ATP v0.3**. It adds delegation through Constructs, signing keys
+registered by every system, and post-quantum cryptography. The
+[Python SDK](https://github.com/aiquilibria/atp-python) implements it. ATP is published for
+community review and is not the work of a standards body. Feedback is welcomed via
 [GitHub Issues](https://github.com/aiquilibria/agenttrustprotocol/issues).
 
 Earlier versions, v0.2.1 among them, are in the [archive](/archive);

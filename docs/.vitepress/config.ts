@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitepress'
 
-// The latest version: what the main pages show.
+// The current version: what the main pages show.
 const specVersions = {
   text: 'ATP Specification',
   items: [
-    { text: 'v0.3 (draft)', link: '/spec/v0.3' },
+    { text: 'v0.3 (current)', link: '/spec/v0.3' },
     { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
     { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
     { text: 'Archive', link: '/archive' },
@@ -21,7 +21,7 @@ const archive = {
     { text: 'Specification v0.1', link: '/spec/v0.1' },
     { text: 'Ontology v0.2.1', link: '/ontology/v0.2.1' },
     { text: 'Ontology v0.2.0', link: '/ontology/v0.2.0' },
-    { text: 'Latest version: v0.3 (draft)', link: '/spec/v0.3' },
+    { text: 'Current version: v0.3', link: '/spec/v0.3' },
   ],
 }
 
@@ -46,7 +46,7 @@ export default defineConfig({
       {
         text: 'Specification',
         items: [
-          { text: 'v0.3 (draft)', link: '/spec/v0.3' },
+          { text: 'v0.3 (current)', link: '/spec/v0.3' },
           { text: 'Ontology v0.3.0', link: '/ontology/v0.3.0' },
           { text: 'Migrating from v0.2 to v0.3', link: '/migrating-v0.2-to-v0.3' },
         ],
@@ -58,11 +58,11 @@ export default defineConfig({
     ],
 
     sidebar: {
-      // The latest version's pages show only the latest version; the archived
+      // The current version's pages show only the current version; the archived
       // pages show the archive.
       '/ontology/v0.3.0': [specVersions],
       '/migrating-v0.2-to-v0.3': [specVersions],
-      '/ontology/': [archive],
+      '/ontology/v0.2': [archive],
       '/archive': [archive],
       '/spec/v0.1': [archive],
       '/spec/v0.3': [
@@ -115,6 +115,9 @@ export default defineConfig({
           ],
         },
       ],
+      // The unversioned landing pages. Last: a key matches by prefix, first match wins.
+      '/ontology/': [specVersions],
+      '/spec/': [specVersions],
     },
 
     socialLinks: [
@@ -132,7 +135,7 @@ export default defineConfig({
 
     banner: {
       dismissable: false,
-      text: '⚠️ ATP v0.3 is a draft specification. It may change before final release.',
+      text: 'ATP is published for community review and is not the work of a standards body. The current version is v0.3.',
     },
   },
 })

@@ -4,10 +4,10 @@ title: Changelog
 
 # Changelog
 
-## v0.3.0 — draft
+## v0.3.0 — December 2026
 
 Delegation and post-quantum readiness, within ATP's existing roles and records. See
-[§17 of the v0.3 draft](/spec/v0.3#_17-changes-from-v0-2-1) for the full list, and
+[§17 of v0.3](/spec/v0.3#_17-changes-from-v0-2-1) for the full list, and
 [Migrating from v0.2 to v0.3](/migrating-v0.2-to-v0.3) for what an implementer changes.
 
 - **Constructs serve what they delegate** — a Construct acts for its principal: it signs UCAN 1.0
