@@ -62,7 +62,7 @@ export default defineConfig({
       // pages show the archive.
       '/ontology/v0.3.0': [specVersions],
       '/migrating-v0.2-to-v0.3': [specVersions],
-      '/ontology/': [archive],
+      '/ontology/v0.2': [archive],
       '/archive': [archive],
       '/spec/v0.1': [archive],
       '/spec/v0.3': [
@@ -115,6 +115,9 @@ export default defineConfig({
           ],
         },
       ],
+      // The unversioned landing pages. Last: a key matches by prefix, first match wins.
+      '/ontology/': [specVersions],
+      '/spec/': [specVersions],
     },
 
     socialLinks: [

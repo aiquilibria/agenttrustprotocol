@@ -25,7 +25,7 @@ features:
   - title: AI Bill of Materials
     details: Dependency declarations in each proof enable full reconstruction of the execution graph for any task in the system.
   - title: Trust at Scale
-    details: Lightweight proof sketches (~1–2 KB) are designed for high-volume multi-agent deployments across organizational boundaries.
+    details: A proof sketch is a few kilobytes whatever the size of the task, designed for high-volume multi-agent deployments across organizational boundaries.
 ---
 
 ## What is ATP?
